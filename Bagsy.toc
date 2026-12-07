@@ -1,0 +1,24 @@
+## Interface: 16001
+## Title: Bagsy
+## Notes: Blizzard's Combined Backpack, organized by bag: bag sections, a slide-out bag dock, bag names, and full controller support.
+## Author: KellyKP
+## Version: 1.0.0
+## Category: Inventory
+## Category-enUS: Inventory
+## X-License: MIT
+## IconTexture: Interface\Icons\Inv_misc_bag_08
+## SavedVariables: BagsyDB
+## SavedVariablesPerCharacter: BagsyCharDB
+
+Core.lua
+ArtData.lua
+Bags.lua
+Unequip.lua
+BagOptions.lua
+Window.lua
+Drawer.lua
+Sections.lua
+Locks.lua
+Navigation.lua
+Menus.lua
+Panel.lua

@@ -1,0 +1,20 @@
+# Local only (as in Rubber Ducky)
+tests/
+docs/*-plan.md
+
+# OS and editor clutter
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*~
+.vscode/
+.idea/
+
+# Local builds and packager output (CurseForge builds its own zip from the repository)
+*.zip
+.release/
+
+# Python cache from art_src
+__pycache__/
+*.pyc

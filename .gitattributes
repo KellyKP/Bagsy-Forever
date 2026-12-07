@@ -1,2 +1,7 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Art: never touch line endings
+*.tga binary
+*.png binary
+*.blp binary

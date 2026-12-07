@@ -1,2 +1,176 @@
-# Bagsy Forever
-A bag addon for WoW with controllers
+<h1 align="center">Bagsy</h1>
+
+<p align="center"><em>Your bags, organized by bag</em> for <strong>World of Warcraft: Forever</strong>.</p>
+
+Bagsy keeps the game's own bag window: its borders, portrait, title, search box, item buttons
+and bag menus. On top of that it adds bag sections, a slide-out bag dock, bag names and
+per-bag options, and makes every part of it work with a controller as well as a mouse.
+
+For client 1.60.1 (Interface 16001).
+
+## Features
+
+- **Bag sections:** items grouped under each physical bag, headed by the bag's icon, name and
+  used / total. Prefer one big grid? Switch to the unified layout.
+- **Slide-out bag dock:** your equipped bags live in a dock on the window's left edge instead of
+  in the item grid. Open it with the backpack tab. The keyring sits on the key plate once a
+  character has one.
+- **Bag options for each bag:** Assign To, Ignore Clean Up / Sell Junk, Move Up / Move Down,
+  Rename, Empty & Unequip. They're styled like the game's own menus and work with a controller.
+- **Reorder bags:** swap two bags, contents and all, by drag and drop or Move Up / Move Down. A
+  bag's name, assignment and Ignore settings move with it.
+- **Empty & Unequip:** take off a bag that still holds items. Bagsy checks your other bags have
+  room, moves the items over, then puts the empty bag away. Blizzard's own Unequip on a full bag
+  does the same.
+- **Bag names:** give any bag position a name, shown on its section header.
+- **Padlocks** on locked items, so "Item is locked." always has a visible culprit.
+- **Plays nicely with everything:** every icon Blizzard or another addon draws on bag items
+  (new-item glow, junk coins, quest marks, upgrade arrows, item levels, search dimming) still
+  shows, because the item buttons are Blizzard's own.
+- **Safe in combat:** Bagsy never takes over anything the game reserves for its own UI, so
+  combat, the controller and Blizzard's menus keep working normally.
+
+## Install
+
+- **CurseForge:** install Bagsy from the CurseForge app.
+- **Manually:** download the latest release zip and extract it so you have
+  `World of Warcraft\_forever_\Interface\AddOns\Bagsy\Bagsy.toc`.
+
+Combined bags must be on (the default with a controller).
+
+## Controls
+
+| Where | Controller | Mouse |
+|---|---|---|
+| Item | Blizzard's usual item actions | Blizzard's usual item actions |
+| **LB / RB** | Jump to the first slot of the previous / next bag | |
+| Section header | Move onto it: its items light up. **A** or **Y**: that bag's options | Right-click: that bag's options. Drag onto another header: swap the two bags |
+| Backpack tab (left edge) | Move onto it, press **A**: open or close the dock | Click: open or close the dock |
+| Docked bag | **A**: pick up / place / swap. **X**: Blizzard's collapse. **Y**: Blizzard's bag menu | Drag onto another bag to swap; drag off to unequip. Right-click: the bag's menu |
+| Key plate (bottom of the dock) | The keyring, once the character has one | Same |
+| Settings cog (title bar, right) | Move onto it, press **A** | Click |
+| Portrait | **Y**: Blizzard's Combined Backpack menu (Clean Up Bags, etc.) | Click: same, plus Show/Hide Bag Dock and Bagsy Settings |
+
+Bagsy's own buttons (cog, tab, headers) act only on a fresh press, never just because the
+controller cursor landed on them.
+
+## Bag options
+
+Open them from a bag's section header: **A** or **Y** with a controller, right-click with the
+mouse.
+
+- **Assign To** and **Ignore** (Clean Up, Sell Junk): the same settings as Blizzard's bag menu.
+- **Move Up / Move Down:** swap the bag with its neighbour. Standard bag slots only; the
+  backpack, reagent bag and keyring stay put.
+- **Rename:** the name shown for this bag. Leave it empty to show the bag's assignment or its
+  own name.
+- **Empty & Unequip:** moves the bag's items into your other bags, then puts the empty bag in
+  your bags. Bagsy first checks there's a free slot for every item (specialty bags like quivers
+  only take their own kind) plus one for the bag itself. If there isn't, it tells you how many
+  slots to free and moves nothing.
+
+Bag moves aren't possible in combat or during a flight; the game blocks them, and Bagsy says so.
+
+## Settings
+
+Open with the cog, `/bagsy`, or (with a mouse) the portrait menu.
+
+- **Capacity display** on the portrait: free slots, used / total, or hidden.
+- **Inventory layout:** Separate by Bag or Unified.
+- **Header content:** show bag names and capacities.
+- **Bag Dock:** free space on docked bags, dock animation and its speed.
+- **Controller:** LB / RB jumps to bag sections.
+- **Bag Names:** rename or clear each bag position's name.
+
+Key bindings for "Open Bagsy settings" and "Show / hide the bag dock" are under
+Options > Keybindings > AddOns > Bagsy.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `/bagsy` | Settings and bag names |
+| `/bagsy locks` | Lists locked items, for when Clean Up says "Item is locked." |
+| `/bagsy debug` | Diagnostics. `/bagsy debug on` also reports blocked actions in chat |
+| `/bagsy help` | Lists the commands |
+
+## Good to know
+
+- **Keyring:** the game shows the keyring once a character has found a key. Until then the key
+  plate is empty, and Bagsy turns off the account-wide keyring setting for that character so
+  Blizzard's bag doesn't show an empty keyring.
+- **Controller menus:** Bagsy can't add entries to Blizzard's menus when you use a controller,
+  because the game would stop the D-pad working in them. That's why Bagsy's options have their
+  own window and the settings have their own cog.
+- **Headers and the D-pad:** headers sit in the first column, just above their bag's first row.
+  Move left to the first column, then up, to reach one.
+- **In combat,** the settings and bag-options windows can't open with a controller.
+
+## Reporting a problem
+
+Open an issue with what you did, a screenshot, and the output of `/bagsy debug`. If Clean Up
+says "Item is locked.", include `/bagsy locks` too.
+
+---
+
+## Development
+
+### Repository layout
+
+The repository root is the addon: `Bagsy.toc`, the Lua files, `Bindings.xml` and `Media/`.
+Clone it straight into `Interface\AddOns\Bagsy` to run it from source.
+
+| Path | What it is |
+|---|---|
+| `Core.lua` | Saved settings, combat handling, events, slash commands |
+| `Bags.lua` | Bag information: counts, names, assignments, icons |
+| `Window.lua` | Layout of Blizzard's bag window, settings cog, capacity |
+| `Sections.lua` | Bag sections, headers, header drag and drop |
+| `Drawer.lua` | The bag dock and its tab |
+| `Navigation.lua` | Controller focus watcher: dock, headers, LB / RB, A / Y on Bagsy's buttons |
+| `Unequip.lua` | Empty & Unequip, bag swaps |
+| `BagOptions.lua` | The bag options window and menu |
+| `Locks.lua` | Padlocks on locked items |
+| `Menus.lua`, `Panel.lua` | Rename dialog, settings panel |
+| `ArtData.lua`, `Media/` | Dock and cog art, generated by `art_src/slice_dock.py` |
+| `art_src/` | Source art and the slicing script. Not packaged |
+| `docs/` | Developer notes. Not packaged |
+| `tests/` | Local simulation tests for bag moves (not in git). Not packaged |
+
+### Releasing on CurseForge
+
+There's no build step. `.pkgmeta` tells CurseForge's packager to zip the repository as a `Bagsy`
+folder, leave out `art_src/`, `docs/` and `tests/`, and use `CHANGELOG.md` as the changelog.
+
+1. Connect the GitHub repository to the CurseForge project, under *Source → Repository*, with the
+   GitHub webhook CurseForge shows there.
+2. Bump `## Version:` in `Bagsy.toc`, add the release to `CHANGELOG.md`, commit, and push a tag
+   such as `v1.0.0`. Tags containing `alpha` or `beta` become alpha / beta files.
+3. Optional: add `## X-Curse-Project-ID: <your project ID>` to `Bagsy.toc`.
+
+### Regenerating the art
+
+```
+python3 art_src/slice_dock.py art_src/dock2ref.png Media
+```
+
+This cuts the dock pieces and the cog from the source images in `art_src/`, pads them to
+power-of-two sizes and rewrites `ArtData.lua`. It needs Pillow.
+
+### Taint rules
+
+Bagsy works inside Blizzard's protected controller UI, so it follows a few hard rules:
+
+- Never write fields onto Blizzard frames or tables, and never show or hide Blizzard frames from
+  addon code.
+- Hook Blizzard code only with `hooksecurefunc` post-hooks.
+- Call SmartNavigation only through its public setters, and only out of combat.
+- Never add entries to Blizzard menus, and never give Bagsy buttons OnEnter / OnLeave scripts
+  that the controller's selection code would run.
+
+`docs/DISCOVERY.md` has the original investigation of Forever's bag and controller code (from
+early development; the README is current where they differ).
+
+## License
+
+MIT. See [LICENSE](LICENSE).

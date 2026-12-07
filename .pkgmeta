@@ -1,0 +1,13 @@
+# CurseForge / WowAce packager settings.
+# The repository root is the addon; the packaged folder is named Bagsy.
+package-as: Bagsy
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
+# Kept in the repository, left out of the addon zip.
+ignore:
+  - docs
+  - tests
+  - art_src
