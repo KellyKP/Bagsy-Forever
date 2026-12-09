@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.1.0
+
+- Quest item badges: a quest item you're still collecting gets a gold "?" next to Blizzard's
+  gold border; one you have enough of for your quests gets a green border and a checkmark
+  ("Ready to turn in" in its tooltip); one that no quest in your log needs any more gets a red
+  border and a "?" ("safe to remove"). Items that start a quest keep Blizzard's "!". On by
+  default; turn it off with "Quest item badges" in the settings.
+- Quest progress on quest items: where the stack number goes, a quest item an objective counts
+  shows that progress, "8/15", in green once complete. Turn it off with "Quest progress on
+  items" in the settings.
+- Ammo counter: for characters whose ranged weapon uses ammo, a movable on-screen badge shaped
+  like an inventory slot: your ammo's icon with the total in the corner (shortened past 999, like
+  1.3k, with the exact number in its tooltip). Yellow below 200, red below 50; with no ammo
+  equipped, the empty ammo slot and a red 0. Drag it with the mouse; lock it or turn it off in
+  the settings; `/bagsy ammo reset` or "Reset position" moves it back.
+- Move the bag window by dragging its title bar. The move lasts until the window closes; it
+  always opens in Blizzard's default spot. The Combined Backpack menu now opens from the
+  portrait circle only, not from anywhere on the title bar.
+- New settings window: tabs for General, Quest Items, Bag Dock, Ammo, Controller and Bags;
+  switches and segmented choices with a short note under each; previews of the quest badges and
+  the ammo counter; and a Bags page to rename bags and move them up or down. With a controller,
+  LB / RB switch tabs, and the button hints use the game's own controller icons.
+- Welcome screen, shown once (a few seconds after login, never in combat): what Bagsy does,
+  and the main choices (layout, quest badges and progress, ammo counter, LB / RB). Bring it
+  back with `/bagsy welcome` or "Show the welcome screen" on the settings' General tab.
+
 ## 1.0.0
 
 First release.

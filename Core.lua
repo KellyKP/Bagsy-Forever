@@ -19,6 +19,10 @@ ns.DEFAULTS = {
 	animateDrawer = true,
 	animSpeed = 2,                -- 1 slow, 2 normal, 3 fast
 	shoulderSections = true,
+	markUnneededQuestItems = true, -- quest item badges: gold "collecting", green "enough", red "no longer needed"
+	showQuestProgress = true,      -- "8/15" in a quest item's stack corner
+	showAmmoCounter = true,        -- on-screen ammo counter (characters that use ammo)
+	lockAmmoCounter = false,
 	debug = false,                -- /bagsy debug on: report blocked actions in chat
 }
 
@@ -42,7 +46,6 @@ ns.COLORS = {
 ns.L = {
 	INVENTORY = "Inventory",
 	RENAME_BAG = "Rename Bag...",
-	DISPLAY = "Display",
 	RENAME_PROMPT = "Name shown for this bag position. Leave empty to use its assignment.",
 	AFTER_COMBAT = "Controller navigation for this change will update after combat.",
 	PANEL_COMBAT = "Can't open settings in combat.",
@@ -54,27 +57,12 @@ ns.L = {
 	OPEN_PANEL = "Bagsy Settings & Bag Names...",
 	SHOW_DOCK = "Show Bag Dock",
 	HIDE_DOCK = "Hide Bag Dock",
-	RENAME = "Rename",
-	CLEAR = "Clear",
 	EMPTY_SLOT = "Empty bag slot",
-	CAPACITY = "Capacity display",
-	FREE_SLOTS = "Free Slots",
 	USED_TOTAL_LABEL = "Used / Total",
-	LAYOUT = "Inventory layout",
-	SEPARATE = "Separate by Bag",
 	UNIFIED = "Unified",
-	SHOW_NAMES = "Show bag names in headers",
-	SHOW_CAPACITIES = "Show capacities in headers",
-	DRAWER = "Bag Dock",
-	SHOW_BAG_FREE = "Show free space on docked bags",
-	ANIMATE = "Animate dock",
-	ANIM_SPEED = "Animation speed",
 	SLOW = "Slow",
 	NORMAL = "Normal",
 	FAST = "Fast",
-	CONTROLLER = "Controller",
-	LBRB = "LB / RB jumps to bag sections",
-	BAG_NAMES = "Bag Names",
 }
 
 ns.db, ns.cdb = nil, nil
@@ -299,7 +287,17 @@ SlashCmdList.BAGSY = function(msg)
 		print("   /bagsy  - open settings & bag names")
 		print("   /bagsy debug  - diagnostics; /bagsy debug on|off  - report blocked actions in chat")
 		print("   /bagsy locks  - list locked items (when Clean Up says \"Item is locked.\")")
+		print("   /bagsy welcome  - show the welcome screen again")
+		print("   /bagsy ammo reset  - move the ammo counter back to its default spot")
 		print("   /bagsy mouse  - list what's under the mouse")
+		return
+	end
+	if msg == "welcome" then
+		ns:ShowWelcome()
+		return
+	end
+	if msg == "ammo reset" then
+		ns:ResetAmmoCounter()
 		return
 	end
 	if msg == "debug on" or msg == "debug off" then

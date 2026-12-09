@@ -23,6 +23,13 @@ For client 1.60.1 (Interface 16001).
   room, moves the items over, then puts the empty bag away. Blizzard's own Unequip on a full bag
   does the same.
 - **Bag names:** give any bag position a name, shown on its section header.
+- **Quest item badges:** a quest item you're still collecting gets a gold "?" (with Blizzard's
+  gold border); one you have enough of gets a green border and a checkmark; one that no quest in
+  your log needs any more gets a red border and a red "?". Their tooltips say so. A quest item an objective
+  counts shows that progress where the stack number goes: "8/15", green once complete.
+- **Ammo counter:** for Hunters and anyone whose ranged weapon uses ammo, a small on-screen
+  badge shaped like an inventory slot: your ammo's icon with the total in the corner, in yellow when low and red when nearly out. Drag it
+  wherever you like; it's made for glancing at during controller play.
 - **Padlocks** on locked items, so "Item is locked." always has a visible culprit.
 - **Plays nicely with everything:** every icon Blizzard or another addon draws on bag items
   (new-item glow, junk coins, quest marks, upgrade arrows, item levels, search dimming) still
@@ -50,6 +57,7 @@ Combined bags must be on (the default with a controller).
 | Key plate (bottom of the dock) | The keyring, once the character has one | Same |
 | Settings cog (title bar, right) | Move onto it, press **A** | Click |
 | Portrait | **Y**: Blizzard's Combined Backpack menu (Clean Up Bags, etc.) | Click: same, plus Show/Hide Bag Dock and Bagsy Settings |
+| Title bar | | Drag: move the bag window until it closes; it always opens in the default spot. The menu opens from the portrait only |
 
 Bagsy's own buttons (cog, tab, headers) act only on a fresh press, never just because the
 controller cursor landed on them.
@@ -73,14 +81,20 @@ Bag moves aren't possible in combat or during a flight; the game blocks them, an
 
 ## Settings
 
-Open with the cog, `/bagsy`, or (with a mouse) the portrait menu.
+Open with the cog, `/bagsy`, or (with a mouse) the portrait menu. The first time you log in, a
+welcome screen shows what Bagsy does and offers the main choices; bring it back with
+`/bagsy welcome` or the button on the General tab.
 
-- **Capacity display** on the portrait: free slots, used / total, or hidden.
-- **Inventory layout:** Separate by Bag or Unified.
-- **Header content:** show bag names and capacities.
-- **Bag Dock:** free space on docked bags, dock animation and its speed.
-- **Controller:** LB / RB jumps to bag sections.
-- **Bag Names:** rename or clear each bag position's name.
+Tabs down the left; with a controller, **LB / RB** switch tabs, **A** changes a setting and **B** closes.
+
+- **General:** inventory layout (by bag or unified), the portrait count (free, used / total, or
+  hidden), and bag names and capacities in headers.
+- **Quest Items:** the quest badges (gold "collecting", green "ready to turn in", red "no longer
+  needed") and "8/15" progress on items, with a preview of each badge.
+- **Bag Dock:** free space on docked bags, the slide animation and its speed.
+- **Ammo:** show or lock the ammo counter, and reset its position.
+- **Controller:** LB / RB jumps between bag sections, plus a reminder of the controls.
+- **Bags:** rename each bag, see its assignment, and move standard bags up or down.
 
 Key bindings for "Open Bagsy settings" and "Show / hide the bag dock" are under
 Options > Keybindings > AddOns > Bagsy.
@@ -90,6 +104,8 @@ Options > Keybindings > AddOns > Bagsy.
 | Command | What it does |
 |---|---|
 | `/bagsy` | Settings and bag names |
+| `/bagsy welcome` | The welcome screen again |
+| `/bagsy ammo reset` | Moves the ammo counter back to its default spot |
 | `/bagsy locks` | Lists locked items, for when Clean Up says "Item is locked." |
 | `/bagsy debug` | Diagnostics. `/bagsy debug on` also reports blocked actions in chat |
 | `/bagsy help` | Lists the commands |
@@ -104,6 +120,11 @@ Options > Keybindings > AddOns > Bagsy.
   own window and the settings have their own cog.
 - **Headers and the D-pad:** headers sit in the first column, just above their bag's first row.
   Move left to the first column, then up, to reach one.
+- **Quest item badges:** Bagsy checks a quest item's name against every quest in your log
+  (titles, objectives, descriptions, and items a quest gives you to use). It's green when every
+  objective naming it is done, or, for an item a quest only mentions (like one to deliver), when
+  that quest is complete. Items that start a quest keep Blizzard's "!" badge. An item for a quest
+  you haven't picked up yet shows red, since no quest in your log needs it.
 - **In combat,** the settings and bag-options windows can't open with a controller.
 
 ## Reporting a problem
@@ -125,14 +146,17 @@ Clone it straight into `Interface\AddOns\Bagsy` to run it from source.
 | `Core.lua` | Saved settings, combat handling, events, slash commands |
 | `Bags.lua` | Bag information: counts, names, assignments, icons |
 | `Window.lua` | Layout of Blizzard's bag window, settings cog, capacity |
+| `WindowMove.lua` | Drag the title bar to move the bag window (until it closes) |
 | `Sections.lua` | Bag sections, headers, header drag and drop |
 | `Drawer.lua` | The bag dock and its tab |
 | `Navigation.lua` | Controller focus watcher: dock, headers, LB / RB, A / Y on Bagsy's buttons |
 | `Unequip.lua` | Empty & Unequip, bag swaps |
 | `BagOptions.lua` | The bag options window and menu |
 | `Locks.lua` | Padlocks on locked items |
+| `Ammo.lua` | The on-screen ammo counter |
+| `QuestBadges.lua` | Quest item badges (gold "collecting", green "enough", red "no longer needed"), progress counts, tooltip lines |
 | `Menus.lua`, `Panel.lua` | Rename dialog, settings panel |
-| `ArtData.lua`, `Media/` | Dock and cog art, generated by `art_src/slice_dock.py` |
+| `ArtData.lua`, `Media/` | Dock, cog and badge art, generated by `art_src/slice_dock.py` |
 | `art_src/` | Source art and the slicing script. Not packaged |
 | `docs/` | Developer notes. Not packaged |
 | `tests/` | Local simulation tests for bag moves (not in git). Not packaged |
@@ -154,7 +178,7 @@ folder, leave out `art_src/`, `docs/` and `tests/`, and use `CHANGELOG.md` as th
 python3 art_src/slice_dock.py art_src/dock2ref.png Media
 ```
 
-This cuts the dock pieces and the cog from the source images in `art_src/`, pads them to
+This cuts the dock pieces, the cog and the "?" badge from the source images in `art_src/`, pads them to
 power-of-two sizes and rewrites `ArtData.lua`. It needs Pillow.
 
 ### Taint rules
