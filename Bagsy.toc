@@ -2,7 +2,7 @@
 ## Title: Bagsy
 ## Notes: Blizzard's Combined Backpack, organized by bag: bag sections, a slide-out bag dock, bag names, and full controller support.
 ## Author: KellyKP
-## Version: 1.1.0
+## Version: 1.1.1
 ## Category: Inventory
 ## Category-enUS: Inventory
 ## X-License: MIT

@@ -5,8 +5,13 @@ ns.ART = {
 	BadgeNoQuest = { w = 64, h = 64, pw = 64, ph = 64 },
 	ButtonSettings = { w = 64, h = 64, pw = 64, ph = 64 },
 	DockHead = { w = 115, h = 143, pw = 128, ph = 256 },
+	DockHeadH = { w = 143, h = 115, pw = 256, ph = 128 },
 	DockTab = { w = 48, h = 59, pw = 64, ph = 64 },
+	DockTabH = { w = 59, h = 48, pw = 64, ph = 64 },
 	DockTail = { w = 115, h = 98, pw = 128, ph = 128 },
 	DockTailEmpty = { w = 115, h = 98, pw = 128, ph = 128 },
+	DockTailEmptyH = { w = 98, h = 115, pw = 128, ph = 128 },
+	DockTailH = { w = 98, h = 115, pw = 128, ph = 128 },
 	DockUnit = { w = 115, h = 80, pw = 128, ph = 128 },
+	DockUnitH = { w = 80, h = 115, pw = 128, ph = 128 },
 }

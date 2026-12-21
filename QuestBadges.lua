@@ -87,20 +87,59 @@ local function RebuildQuestText()
 	quests = list
 end
 
+-- How an item's name can appear in quest text. Quest text rarely spells out a delivery item's
+-- full name ("A Letter to Grelin Whitebeard" is "this letter to Grelin Whitebeard"), so besides
+-- the exact name, the name without a leading article counts, and so does a quest that names all
+-- of the item's distinctive words. This errs toward "needed": a quest item wrongly called safe
+-- to remove is the mistake that costs a player something.
+local COMMON = { with = true, from = true, this = true, that = true, into = true, your = true, of = true }
+
+local function NameMatcher(name)
+	local core = name:gsub("^an? ", ""):gsub("^the ", "")
+	local words = {}
+	for word in core:gmatch("[%a']+") do
+		word = word:gsub("'s$", "")
+		if #word >= 4 and not COMMON[word] then
+			words[#words + 1] = word
+		end
+	end
+	return { name = name, core = core, words = words }
+end
+
+local function Names(text, item)
+	return text:find(item.name, 1, true) ~= nil or text:find(item.core, 1, true) ~= nil
+end
+
+local function Mentions(text, item)
+	if Names(text, item) then
+		return true
+	end
+	if #item.words == 0 then
+		return false
+	end
+	for _, word in ipairs(item.words) do
+		if not text:find(word, 1, true) then
+			return false
+		end
+	end
+	return true
+end
+
 -- "needed", "enough" or "unneeded" for an item, by name and ID, against the quest log; plus the
 -- objective that counts it (have / need), when there is one: the first unfinished one, or else
 -- the first finished one.
 local function StateFor(name, id)
+	local item = NameMatcher(name)
 	local mentioned, state, progress = false, nil, nil
 	for _, quest in ipairs(quests) do
 		if quest.useItem == id then
 			return "needed" -- a quest gave it to you to use
 		end
-		if quest.text:find(name, 1, true) then
+		if Mentions(quest.text, item) then
 			mentioned = true
 			local inObjective = false
 			for _, objective in ipairs(quest.objectives) do
-				if objective.text:find(name, 1, true) then
+				if Names(objective.text, item) then
 					inObjective = true
 					local counted = objective.need and objective.need > 0
 					if not objective.finished then

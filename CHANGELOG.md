@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.1
+
+- When the bag window is too short for the bag dock (a backpack and little else), the dock lies
+  along the window's top instead of hanging below it, sliding up from behind the title bar. Its
+  tab sits at the right end, clear of the portrait. Taller windows keep the dock on the left.
+- Quest item badges no longer mark an item "safe to remove" when its quest names it loosely:
+  quest text rarely spells out a delivery item's full name ("A Letter to Grelin Whitebeard" is
+  "this letter to Grelin Whitebeard"). A quest that names the item without "A"/"The", or names
+  all its distinctive words, now counts.
+
 ## 1.1.0
 
 - Quest item badges: a quest item you're still collecting gets a gold "?" next to Blizzard's

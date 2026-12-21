@@ -7,6 +7,10 @@
 -- and empty-slot backdrops are what you see; the backpack has the first well. The keyring button
 -- sits under the keyring plate.
 -- The tab sits on the window's left edge; the column slides out from under the window.
+-- When the window is too short for the column (a backpack and little else), the dock lies along
+-- the window's top instead and slides up from behind it: the same art turned sideways (Dock*H,
+-- see art_src/slice_dock.py). Positions stay in the column's source pixels and are swapped
+-- (x <-> y) when drawn, so the layout code is the same either way.
 --
 -- Gamepad UI: the dock holds Blizzard's own GamepadBagBar buttons (A = pick up / swap / equip,
 -- X = vanilla collapse, Y = vanilla Manage Bag menu, free-slot count). Controller reactions
@@ -23,6 +27,8 @@ local isKBMButton = {}
 local backings = {}
 local artPieces = {}
 local keyGlow
+local horizontal = false -- along the window's top (the window is too short for the column)
+local dockLength = 100   -- the dock's length along the window edge, UI units
 ns.dockWidth = 0
 ns.dockOpen = false -- not remembered: the dock is a quick, transient drawer
 
@@ -35,6 +41,8 @@ local WELL_CX, WELL_CY, WELL_W, WELL_H = 57, 95, 66, 65    -- first well's centr
 local BUTTON_SRC = 72                                     -- bag buttons fill the well and tuck under its rim
 local PLATE_CX, PLATE_CY, PLATE_X0, PLATE_Y0, PLATE_X1, PLATE_Y1 = 57, 24, 14, 4, 99, 44 -- tail coords
 M.DOCK_W = ns.ART.DockHead.w * S
+local COLUMN_TOP = 58     -- the column's top, below the window's top edge
+local COLUMN_SLACK = 12   -- how far the column may hang below the window before it goes sideways
 
 local function TailTop(wells)
 	return HOLE_END + UNIT_H * (math.max(wells, 1) - 1)
@@ -172,8 +180,16 @@ local function UpdateKBMButton(b)
 	end
 end
 
--- Part of a dock texture: rows y0..y1 (source px) of `name`, at full width.
+-- Part of a dock texture: rows y0..y1 (source px) of `name`, at full width. Sideways, the same
+-- part of the sideways texture: columns y0..y1.
 local function SetArtRows(texture, name, y0, y1)
+	if horizontal then
+		local art = ns.ART[name .. "H"]
+		texture:SetTexture(ns.MEDIA .. name .. "H")
+		texture:SetTexCoord(y0 / art.pw, y1 / art.pw, 0, art.h / art.ph)
+		texture:SetSize((y1 - y0) * S, art.h * S)
+		return
+	end
 	local art = ns.ART[name]
 	texture:SetTexture(ns.MEDIA .. name)
 	texture:SetTexCoord(0, art.w / art.pw, y0 / art.ph, y1 / art.ph)
@@ -197,15 +213,27 @@ local function Backing(index)
 	if not t then
 		t = strip:CreateTexture(nil, "BACKGROUND")
 		t:SetColorTexture(0.04, 0.03, 0.02, 0.9)
-		t:SetSize(WELL_W * S, WELL_H * S)
 		backings[index] = t
+	end
+	if horizontal then
+		t:SetSize(WELL_H * S, WELL_W * S)
+	else
+		t:SetSize(WELL_W * S, WELL_H * S)
 	end
 	t:Show()
 	return t
 end
 
+-- A point in the column's source pixels, in strip coordinates (swapped when sideways).
+local function StripOffset(x, y)
+	if horizontal then
+		return y * S, -x * S
+	end
+	return x * S, -y * S
+end
+
 local function AtSrc(region, point, x, y)
-	region:SetPoint(point, strip, "TOPLEFT", x * S, -y * S)
+	region:SetPoint(point, strip, "TOPLEFT", StripOffset(x, y))
 end
 
 -- Head, one unit per further well (the last cut at its well's bottom), then the tail.
@@ -232,9 +260,17 @@ local function BuildArt(wells, keyring)
 
 	keyGlow:ClearAllPoints()
 	AtSrc(keyGlow, "TOPLEFT", PLATE_X0, tailTop + PLATE_Y0)
-	keyGlow:SetSize((PLATE_X1 - PLATE_X0) * S, (PLATE_Y1 - PLATE_Y0) * S)
-	local art = ns.ART.DockTail
-	keyGlow:SetTexCoord(PLATE_X0 / art.pw, PLATE_X1 / art.pw, PLATE_Y0 / art.ph, PLATE_Y1 / art.ph)
+	if horizontal then
+		local art = ns.ART.DockTailH
+		keyGlow:SetTexture(ns.MEDIA .. "DockTailH")
+		keyGlow:SetSize((PLATE_Y1 - PLATE_Y0) * S, (PLATE_X1 - PLATE_X0) * S)
+		keyGlow:SetTexCoord(PLATE_Y0 / art.pw, PLATE_Y1 / art.pw, PLATE_X0 / art.ph, PLATE_X1 / art.ph)
+	else
+		local art = ns.ART.DockTail
+		keyGlow:SetTexture(ns.MEDIA .. "DockTail")
+		keyGlow:SetSize((PLATE_X1 - PLATE_X0) * S, (PLATE_Y1 - PLATE_Y0) * S)
+		keyGlow:SetTexCoord(PLATE_X0 / art.pw, PLATE_X1 / art.pw, PLATE_Y0 / art.ph, PLATE_Y1 / art.ph)
+	end
 
 	for i = wells + 1, #backings do
 		backings[i]:Hide()
@@ -252,8 +288,9 @@ local function PlaceButton(button, size, x, y)
 	end
 	-- Point offsets are in the button's own (effective) scale.
 	local k = strip:GetEffectiveScale() / button:GetEffectiveScale()
+	local ox, oy = StripOffset(x, y)
 	button:ClearAllPoints()
-	button:SetPoint("CENTER", strip, "TOPLEFT", x * S * k, -y * S * k)
+	button:SetPoint("CENTER", strip, "TOPLEFT", ox * k, oy * k)
 	if isKBMButton[button] then
 		button:Show()
 	end
@@ -322,6 +359,32 @@ ns.SetNavIgnored = SetNavIgnored
 
 local placed = {}  -- index -> { button = , bag = }
 local keyringButton
+local SafeApplyDockWidth -- below
+
+-- Column beside the window, or row along its top. Re-anchors the clip region and swaps the tab's
+-- art; positions inside the strip follow `horizontal` on their own (StripOffset, SetArtRows).
+local function SetOrientation(sideways)
+	sideways = sideways and true or false
+	if sideways == horizontal then
+		return
+	end
+	horizontal = sideways
+	drawer:ClearAllPoints()
+	if horizontal then
+		-- Grows up from behind the window's top edge, centred over it.
+		drawer:SetPoint("BOTTOM", F, "TOP", 0, 0)
+	else
+		drawer:SetPoint("TOPRIGHT", F, "TOPLEFT", 0, -COLUMN_TOP)
+	end
+	if tab then
+		local name = horizontal and "DockTabH" or "DockTab"
+		local art = ns.ART[name]
+		tab:SetSize(art.w * S, art.h * S)
+		for _, t in ipairs(tab.arts) do
+			ns.SetArt(t, name)
+		end
+	end
+end
 
 function ns:LayoutDrawer()
 	if not drawer then
@@ -345,11 +408,22 @@ function ns:LayoutDrawer()
 		return b
 	end
 
-	-- Wells.
-	local wells = 0
+	-- Column or row: the column when it fits beside the window, else along the top.
+	local found = {}
 	for _, bag in ipairs(WellBags()) do
 		local button = ButtonFor(bag)
 		if button then
+			found[#found + 1] = { button = button, bag = bag }
+		end
+	end
+	dockLength = (TailTop(#found) + TAIL_H) * S
+	SetOrientation(dockLength > F:GetHeight() - COLUMN_TOP + COLUMN_SLACK)
+
+	-- Wells.
+	local wells = 0
+	for _, entry in ipairs(found) do
+		local button, bag = entry.button, entry.bag
+		do
 			wells = wells + 1
 			local cy = WELL_CY + UNIT_H * (wells - 1)
 			local backing = Backing(wells)
@@ -373,9 +447,8 @@ function ns:LayoutDrawer()
 		end
 	end
 
-	local height = BuildArt(wells, keyringButton ~= nil)
-	strip:SetHeight(height)
-	drawer:SetHeight(height)
+	dockLength = BuildArt(wells, keyringButton ~= nil)
+	SafeApplyDockWidth()
 	ns:SetKeyringGlow(false)
 
 	-- Blizzard buttons we did not place (the keyring button while the keyring is locked) are
@@ -471,14 +544,26 @@ local function ApplyDockWidth()
 	if GamepadBagBar then
 		SetNavIgnored(GamepadBagBar, not open)
 	end
-	drawer:SetWidth(math.max(w, 0.01))
 	local frac = math.min(1, w / M.DOCK_W)
+	if horizontal then
+		strip:SetSize(dockLength, M.DOCK_W)
+		drawer:SetSize(dockLength, math.max(w, 0.01))
+	else
+		strip:SetSize(M.DOCK_W, dockLength)
+		drawer:SetSize(math.max(w, 0.01), dockLength)
+	end
 	strip:SetAlpha(frac ^ 0.5)
 	if tab then
 		tab:SetChecked(ns.dockOpen)
 		-- Closed: tucked under the window's border. Open: over the column, where the design has it.
+		-- Sideways: above the row, as far in from its right end (the left end is by the portrait).
 		tab:ClearAllPoints()
-		tab:SetPoint("TOPLEFT", drawer, "TOPLEFT", TAB_X * S - TAB_CLOSED_SHIFT * (1 - frac), -TAB_Y * S)
+		local shift = TAB_CLOSED_SHIFT * (1 - frac)
+		if horizontal then
+			tab:SetPoint("TOPRIGHT", drawer, "TOPRIGHT", -TAB_Y * S, -TAB_X * S + shift)
+		else
+			tab:SetPoint("TOPLEFT", drawer, "TOPLEFT", TAB_X * S - shift, -TAB_Y * S)
+		end
 		-- Above the window border (500) and Blizzard's controller focus glow (505).
 		tab:SetFrameLevel(F:GetFrameLevel() + 510)
 	end
@@ -499,7 +584,7 @@ local function Settled()
 end
 
 local reportedDockError = false
-local function SafeApplyDockWidth()
+function SafeApplyDockWidth()
 	local ok, err = pcall(ApplyDockWidth)
 	if not ok then
 		anim:Hide()
@@ -599,18 +684,21 @@ local function CreateHandle()
 	local bg = h:CreateTexture(nil, "ARTWORK")
 	bg:SetAllPoints()
 	ns.SetArt(bg, "DockTab")
+	h.arts = { bg } -- swapped for the sideways tab (SetOrientation)
 
 	local hl = h:CreateTexture(nil, "HIGHLIGHT")
 	hl:SetAllPoints()
 	ns.SetArt(hl, "DockTab")
 	hl:SetBlendMode("ADD")
 	hl:SetAlpha(0.3)
+	h.arts[2] = hl
 
 	h.Open = h:CreateTexture(nil, "OVERLAY")
 	h.Open:SetAllPoints()
 	ns.SetArt(h.Open, "DockTab")
 	h.Open:SetBlendMode("ADD")
 	h.Open:SetAlpha(0.15)
+	h.arts[3] = h.Open
 
 	h.SetChecked = function(self, open)
 		self.Open:SetShown(open)
@@ -628,7 +716,7 @@ function ns:CreateDrawer()
 
 	-- Clip region growing out of the window's left edge.
 	drawer = CreateFrame("Frame", nil, F)
-	drawer:SetPoint("TOPRIGHT", F, "TOPLEFT", 0, -58)
+	drawer:SetPoint("TOPRIGHT", F, "TOPLEFT", 0, -COLUMN_TOP)
 	drawer:SetSize(0.01, 100)
 	drawer:SetClipsChildren(true)
 	drawer:SetFrameLevel(math.max(F:GetFrameLevel() - 1, 0))

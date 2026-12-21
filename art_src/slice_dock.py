@@ -6,6 +6,10 @@
   DockTailEmpty the same without the keys (when the keyring isn't shown)
   DockTab       the small tab with the backpack, which stays on the window edge
   ButtonSettings / BadgeNoQuest   the title-bar cog and the "no quest needs this" badge
+  Dock*H        the same dock pieces turned sideways (transposed: the column's top becomes the
+                left end, its window side the bottom), for the dock along the window's top; the
+                tab's backpack is put back upright
+
 
 Wells are transparent: Blizzard's own bag buttons (and their empty-slot art) show through them.
 Faint stray alpha from the export is cleared. Pieces are padded to power-of-two canvases;
@@ -57,9 +61,39 @@ def pot(n):
     return p
 
 
+# Sideways dock (along the window's top). Transposing keeps the light coming from the top left and
+# the keys still read as keys; only the tab's backpack needs turning back upright.
+def sideways_tab(tab):
+    src = tab.load()
+    out = tab.transpose(Image.TRANSPOSE)
+    px = out.load()
+
+    def lum(p):
+        return 0.3 * p[0] + 0.59 * p[1] + 0.11 * p[2]
+
+    # Clear the sideways backpack: blend each row across from the dark interior on either side.
+    for y in range(12, 40):
+        a, b = px[13, y], px[42, y]
+        for x in range(14, 42):
+            t = (x - 13) / (42 - 13)
+            px[x, y] = tuple(int(a[i] * (1 - t) + b[i] * t) for i in range(3)) + (255,)
+    # Lay the upright backpack back in, soft-edged by brightness.
+    for y in range(14, 41):
+        for x in range(14, 39):
+            p = src[x, y]
+            k = max(0.0, min(1.0, (lum(p) - 55) / 45))
+            q = px[x + 2, y - 2]
+            px[x + 2, y - 2] = tuple(int(q[i] * (1 - k) + p[i] * k) for i in range(3)) + (255,)
+    return out
+
+
 # Title-bar settings cog (cogref.png next to this script): trimmed and scaled to 64x64.
 pieces = [("DockHead", head), ("DockUnit", unit), ("DockTail", tail),
           ("DockTailEmpty", tail_empty), ("DockTab", tab)]
+pieces += [("DockHeadH", head.transpose(Image.TRANSPOSE)), ("DockUnitH", unit.transpose(Image.TRANSPOSE)),
+           ("DockTailH", tail.transpose(Image.TRANSPOSE)),
+           ("DockTailEmptyH", tail_empty.transpose(Image.TRANSPOSE)), ("DockTabH", sideways_tab(tab))]
+
 cog_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cogref.png")
 if os.path.exists(cog_path):
     cog = Image.open(cog_path).convert("RGBA")

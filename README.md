@@ -14,7 +14,8 @@ For client 1.60.1 (Interface 16001).
   used / total. Prefer one big grid? Switch to the unified layout.
 - **Slide-out bag dock:** your equipped bags live in a dock on the window's left edge instead of
   in the item grid. Open it with the backpack tab. The keyring sits on the key plate once a
-  character has one.
+  character has one. When the window is too short for it, the dock lies along the window's top
+  instead, with its tab at the right end.
 - **Bag options for each bag:** Assign To, Ignore Clean Up / Sell Junk, Move Up / Move Down,
   Rename, Empty & Unequip. They're styled like the game's own menus and work with a controller.
 - **Reorder bags:** swap two bags, contents and all, by drag and drop or Move Up / Move Down. A
@@ -52,9 +53,9 @@ Combined bags must be on (the default with a controller).
 | Item | Blizzard's usual item actions | Blizzard's usual item actions |
 | **LB / RB** | Jump to the first slot of the previous / next bag | |
 | Section header | Move onto it: its items light up. **A** or **Y**: that bag's options | Right-click: that bag's options. Drag onto another header: swap the two bags |
-| Backpack tab (left edge) | Move onto it, press **A**: open or close the dock | Click: open or close the dock |
+| Backpack tab (left edge, or top when the dock lies along the top) | Move onto it, press **A**: open or close the dock | Click: open or close the dock |
 | Docked bag | **A**: pick up / place / swap. **X**: Blizzard's collapse. **Y**: Blizzard's bag menu | Drag onto another bag to swap; drag off to unequip. Right-click: the bag's menu |
-| Key plate (bottom of the dock) | The keyring, once the character has one | Same |
+| Key plate (end of the dock) | The keyring, once the character has one | Same |
 | Settings cog (title bar, right) | Move onto it, press **A** | Click |
 | Portrait | **Y**: Blizzard's Combined Backpack menu (Clean Up Bags, etc.) | Click: same, plus Show/Hide Bag Dock and Bagsy Settings |
 | Title bar | | Drag: move the bag window until it closes; it always opens in the default spot. The menu opens from the portrait only |
