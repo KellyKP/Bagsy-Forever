@@ -58,6 +58,7 @@ end
 local content
 
 local settingsButton
+local MoneyOffset, lastMoneyOffset -- the money row's height above the window's bottom (below)
 
 -- Right end of the title bar, left of the close button when vanilla shows one (mouse UI).
 local function AnchorSettingsButton()
@@ -72,7 +73,6 @@ local function AnchorSettingsButton()
 		settingsButton:SetPoint("TOPRIGHT", F, "TOPRIGHT", -6, -1)
 	end
 end
-ns.AnchorSettingsButton = AnchorSettingsButton
 
 local function CreateChrome()
 	-- Items anchor where vanilla anchors them (ContainerFrameCombinedBagsMixin:GetInitialItemAnchor).
@@ -80,6 +80,22 @@ local function CreateChrome()
 	content:SetPoint("BOTTOMRIGHT", F.MoneyFrame, "TOPRIGHT", 0, 4)
 	content:SetSize(M.GRID_W, 1)
 	ns.content = content
+
+	-- Another addon can move the money row after Bagsy's layout (when it adds its own line). Look
+	-- four times a second while the window is open, and lay out again if it moved.
+	local guard = CreateFrame("Frame", nil, F)
+	local elapsedSince = 0
+	guard:SetScript("OnUpdate", function(_, elapsed)
+		elapsedSince = elapsedSince + elapsed
+		if elapsedSince < 0.25 then
+			return
+		end
+		elapsedSince = 0
+		local offset = MoneyOffset()
+		if offset and lastMoneyOffset and math.abs(offset - lastMoneyOffset) > 0.5 then
+			ns:Relayout()
+		end
+	end)
 
 	-- Settings cog in the title bar. Mouse: click. Controller: move onto it and press A (the focus
 	-- watcher in Navigation.lua reads A itself; landing on it does nothing).
@@ -95,9 +111,9 @@ local function CreateChrome()
 	ns.SetArt(hl, "ButtonSettings")
 	hl:SetBlendMode("ADD")
 	hl:SetAlpha(0.35)
-	settingsButton:SetScript("OnClick", function()
+	settingsButton:SetScript("OnClick", function(self)
 		PlaySound(SOUNDKIT.IG_MAINMENU_OPTION)
-		ns:OpenPanel()
+		ns:ShowQuickMenu(self) -- Panel.lua
 	end)
 	-- No OnEnter/OnLeave: controller focus calls those from Blizzard's selection code, and a Bagsy
 	-- script there would taint it.
@@ -213,6 +229,11 @@ end
 local deferredPending = false
 function ns:RequestLayout()
 	ns:Layout()
+	ns:RequestLayoutSoon()
+end
+
+-- Only the deferred pass: for changes that needn't show in the same frame (bag contents).
+function ns:RequestLayoutSoon()
 	if not deferredPending then
 		deferredPending = true
 		RunNextFrame(function()
@@ -253,15 +274,55 @@ function ns:Layout()
 	Step("questBadges", function()
 		ns:UpdateQuestBadges()
 	end)
+	Step("stacks", function()
+		ns:UpdateStackCounts() -- Categories.lua; after the quest badges, which share the corner
+	end)
 	Step("capacity", function()
 		ns:UpdateCapacity()
 	end)
 	inLayout = false
 end
 
--- Vanilla's own formula (ContainerFrameMixin:CalculateHeight) with our section height as the items height.
+-- The search box, when the window shows one (read only).
+local function SearchBox()
+	local box = F.SearchBox or BagItemSearchBox
+	if box and box:IsShown() and box:GetParent() == F then
+		return box
+	end
+end
+
+local TOP_GAP = 4 -- below the search box
+
+-- Where the money row actually sits, above the window's bottom edge (another addon may have
+-- pushed it up to fit a line of its own underneath), or nil before the window has a position.
+function MoneyOffset()
+	local money, bottom = F.MoneyFrame, F:GetBottom()
+	local top = money and money:GetTop()
+	return top and bottom and (top - bottom) or nil
+end
+
+-- The height the window needs, measured: everything from the top edge to below the search box,
+-- the sections, and everything from the money row down. nil when it can't be measured yet.
+local function MeasuredHeight()
+	local box, money, top = SearchBox(), MoneyOffset(), F:GetTop()
+	local boxBottom = box and box:GetBottom()
+	if not (boxBottom and money and top) then
+		return nil
+	end
+	return (top - boxBottom + TOP_GAP) + (ns.contentHeight or 0) + 4 + money
+end
+
+-- Vanilla's own formula (ContainerFrameMixin:CalculateHeight) with our section height as the
+-- items height; taller when measuring shows it isn't enough. Other addons add lines to this window
+-- (a bag value under the money, say) that the formula doesn't know about, and would otherwise
+-- push the sections up under the search box.
 function ns:ApplyFrameHeight()
 	local height = (ns.contentHeight or 0) + F:GetPaddingHeight() + F:CalculateExtraHeight()
+	local measured = MeasuredHeight()
+	if measured and measured > height then
+		height = math.ceil(measured)
+	end
+	lastMoneyOffset = MoneyOffset()
 	F:SetSize(M.FRAME_W, height)
 	if NineSliceUtil and NineSliceUtil.UpdateCornerCropping then
 		NineSliceUtil.UpdateCornerCropping(F, height)
@@ -330,6 +391,11 @@ ns:On("BagsChanged", function()
 		ns:UpdateCapacity()
 		ns:RefreshSectionText()   -- Sections.lua
 		ns:RefreshDrawerText()    -- Drawer.lua
+		-- Unify stacks: a stack moved, split or merged changes which stack stands for a group and
+		-- its total, and Blizzard doesn't rebuild the window for moves within the bags.
+		if ns.db.unifyStacks then
+			ns:RequestLayoutSoon()
+		end
 	end
 end)
 

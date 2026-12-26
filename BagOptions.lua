@@ -141,13 +141,19 @@ function ns:ShowBagMenu(owner, bag)
 end
 
 --------------------------------------------------------------------------------
--- Controller: Bagsy's own options window, styled like Blizzard's menus
+-- Bagsy's own menu window, styled like Blizzard's menus (the bag options and the cog's quick
+-- menu use it)
 --   Same art and fonts as the game's dropdown menus (Blizzard_Menu, MenuStyle1 / MenuVariants):
---   the "common-dropdown-bg" backing, gold titles, white entries, the tick-square checkbox with
---   the yellow checkmark, the tooltip divider and the quest-title highlight. B closes it (like a
---   menu); with the mouse, a click outside closes it.
+--   the "common-dropdown-bg" backing, gold titles, white entries, the tick-square checkbox (or
+--   radio circle) with the yellow tick, the tooltip divider and the quest-title highlight. B
+--   closes it (like a menu); with the mouse, a click outside closes it.
 --   Rows have no OnEnter/OnLeave scripts (the controller's selection code would run them); the
 --   highlight follows the controller cursor by polling, and the mouse via the HIGHLIGHT layer.
+--
+-- ns:ShowMenu(title, each, anchor, side, opts): `each(add)` calls
+--   add("title", text) | add("check", text, isChecked, toggle) | add("radio", text, isChecked,
+--   select) | add("button", text, onClick)
+-- Checks and radios stay open; buttons close the menu, then run.
 --------------------------------------------------------------------------------
 
 local window
@@ -155,6 +161,10 @@ local rows = {}
 local ROW_H, DIVIDER_H = 20, 13
 local INSET_L, INSET_T, INSET_R, INSET_B = 8, 8, 8, 15 -- MenuStyle1Mixin:GetInset()
 local MIN_W = 120
+
+local function HasAtlas(name)
+	return C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(name) ~= nil
+end
 
 local function NewHighlight(button, layer)
 	local t = button:CreateTexture(nil, layer)
@@ -176,10 +186,8 @@ local function Row(index)
 	row.Selected = NewHighlight(row, "BACKGROUND")      -- controller cursor
 	row.Selected:Hide()
 	row.Box = row:CreateTexture(nil, "ARTWORK")
-	row.Box:SetAtlas("common-dropdown-ticksquare", true)
 	row.Box:SetPoint("LEFT")
 	row.Check = row:CreateTexture(nil, "OVERLAY")
-	row.Check:SetAtlas("common-dropdown-icon-checkmark-yellow", true)
 	row.Check:SetPoint("CENTER", row.Box, "CENTER", 2, 1)
 	row.Text = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 	row.Text:SetJustifyH("LEFT")
@@ -207,13 +215,25 @@ local function Refresh()
 		return
 	end
 	for _, row in ipairs(rows) do
-		if row.isChecked then
-			row.Check:SetShown(row.isChecked())
+		if row.isChecked and row:IsShown() then
+			row.Check:SetShown(row.isChecked() and true or false)
 		end
 	end
 end
 
-local function Build(bag)
+-- The tick box: square for checks, round for radios (Blizzard's own pair).
+local function SetBox(row, radio)
+	if radio and HasAtlas("common-dropdown-tickradial") then
+		row.Box:SetAtlas("common-dropdown-tickradial", true)
+		row.Check:SetAtlas(HasAtlas("common-dropdown-icon-radialtick-yellow") and "common-dropdown-icon-radialtick-yellow"
+			or "common-dropdown-icon-checkmark-yellow", true)
+	else
+		row.Box:SetAtlas("common-dropdown-ticksquare", true)
+		row.Check:SetAtlas("common-dropdown-icon-checkmark-yellow", true)
+	end
+end
+
+local function Build(title, each)
 	for _, row in ipairs(rows) do
 		HideRow(row)
 	end
@@ -223,8 +243,6 @@ local function Build(bag)
 		return Row(n)
 	end
 
-	-- Bag name as the first title, like the menu's "Sorting" header.
-	local name = ns.GetBagDisplayName(bag)
 	local first = true
 	local function Title(text)
 		if not first then
@@ -244,11 +262,11 @@ local function Build(bag)
 		width = math.max(width, t.Title:GetUnboundedStringWidth())
 		y = y + ROW_H
 	end
-	if name ~= "" then
-		Title(name)
+	if title and title ~= "" then
+		Title(title)
 	end
 
-	EachOption(bag, function(kind, text, a, b)
+	each(function(kind, text, a, b)
 		if kind == "title" then
 			Title(text)
 			return
@@ -259,12 +277,15 @@ local function Build(bag)
 		row:SetPoint("RIGHT", window, "RIGHT", -INSET_R, 0)
 		row.Text:ClearAllPoints()
 		row.Text:SetText(text)
+		row.Text:SetTextColor(1, 1, 1)
+		row:Enable()
 		local textW = row.Text:GetUnboundedStringWidth()
-		if kind == "check" then
+		if kind == "check" or kind == "radio" then
+			SetBox(row, kind == "radio")
 			row.Box:Show()
 			row.Text:SetPoint("LEFT", row.Box, "RIGHT", 7, 1)
 			row.isChecked = a
-			row.Check:SetShown(a())
+			row.Check:SetShown(a() and true or false)
 			row:SetScript("OnClick", function()
 				PlaySound(SOUNDKIT.U_CHAT_SCROLL_BUTTON)
 				b()
@@ -281,6 +302,8 @@ local function Build(bag)
 				a()
 			end)
 		end
+		row.Check:ClearAllPoints()
+		row.Check:SetPoint("CENTER", row.Box, "CENTER", 2, 1)
 		row:Show()
 		width = math.max(width, textW)
 		y = y + ROW_H
@@ -289,11 +312,16 @@ local function Build(bag)
 	window:SetSize(INSET_L + width + 20 + INSET_R, y + INSET_B) -- 20: GetChildExtentPadding
 end
 
+local EDGE_MARGIN = 4 -- UI units kept between a menu and the screen edge
+
 local function CreateWindow()
 	window = CreateFrame("Frame", "BagsyBagOptions", UIParent)
 	window:SetFrameStrata("FULLSCREEN_DIALOG")
 	window:EnableMouse(true)
+	-- Never off screen: ShowMenu opens on the side with room, and clamping (counting the
+	-- background's overhang below, plus a small margin) catches the rest.
 	window:SetClampedToScreen(true)
+	window:SetClampRectInsets(-(10 + EDGE_MARGIN), 10 + EDGE_MARGIN, 3 + EDGE_MARGIN, -(3 + EDGE_MARGIN))
 	window:Hide()
 
 	local bg = window:CreateTexture(nil, "BACKGROUND", nil, -8)
@@ -322,7 +350,7 @@ local function CreateWindow()
 	end)
 
 	-- Controller highlight follows the cursor; a mouse click outside closes, as a menu does; and
-	-- it closes with the bag window.
+	-- a menu opened from the bag window closes with it.
 	window:SetScript("OnUpdate", function(self)
 		local current = SmartNavigation and SmartNavigation.GetCurrentButton and SmartNavigation:GetCurrentButton()
 		for _, row in ipairs(rows) do
@@ -330,7 +358,7 @@ local function CreateWindow()
 		end
 		if (IsMouseButtonDown("LeftButton") or IsMouseButtonDown("RightButton")) and not self:IsMouseOver() then
 			self:Hide()
-		elseif ns.frame and not ns.frame:IsShown() then
+		elseif self.withBags and ns.frame and not ns.frame:IsShown() then
 			self:Hide()
 		end
 	end)
@@ -339,24 +367,61 @@ local function CreateWindow()
 	window:SetScript("OnEvent", Refresh)
 end
 
-function ns:ShowBagOptions(bag, anchor)
+-- side: "left" (beside a bag header), "below" (under the cog), "auto" (above or below, whichever
+-- has room: the ammo counter can be anywhere). opts.free: not tied to the bag window;
+-- opts.combat: the message when combat keeps it shut (controller UI).
+function ns:ShowMenu(title, each, anchor, side, opts)
 	if ns:IsRestricted() and ns.IsGamepadUI() then
-		UIErrorsFrame:AddMessage(L.OPTIONS_COMBAT, ns.COLORS.warning:GetRGB())
+		UIErrorsFrame:AddMessage(opts and opts.combat or L.OPTIONS_COMBAT, ns.COLORS.warning:GetRGB())
 		return
 	end
 	if not window then
 		CreateWindow()
 	end
 	window:Hide()
-	window.bag = bag
-	Build(bag)
+	window.withBags = not (opts and opts.free)
+	Build(title, each)
 	window:ClearAllPoints()
 	if anchor and anchor.GetLeft and anchor:GetLeft() then
-		-- Like a dropdown: just left of the header, top edge level with it.
-		window:SetPoint("TOPRIGHT", anchor, "TOPLEFT", -14, 4)
+		-- The anchor's edges in screen (UIParent) units: it may sit in a scaled window.
+		local k = anchor:GetEffectiveScale() / UIParent:GetEffectiveScale()
+		local left, right = anchor:GetLeft() * k, anchor:GetRight() * k
+		local top, bottom = anchor:GetTop() * k, anchor:GetBottom() * k
+		local w = window:GetWidth() + 10 + EDGE_MARGIN -- with the background's overhang
+		local h = window:GetHeight() + 3 + EDGE_MARGIN
+		if side == "below" then
+			-- Under the cog; above it when there isn't room below.
+			if bottom - 6 - h >= 0 then
+				window:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 6, -6)
+			else
+				window:SetPoint("BOTTOMRIGHT", anchor, "TOPRIGHT", 6, 6)
+			end
+		elseif side == "auto" then
+			-- Below or above, whichever has more room (the ammo counter can be anywhere).
+			if bottom > UIParent:GetHeight() - top then
+				window:SetPoint("TOP", anchor, "BOTTOM", 0, -8)
+			else
+				window:SetPoint("BOTTOM", anchor, "TOP", 0, 8)
+			end
+		else
+			-- Like a dropdown: just left of the header, top edge level with it; on the right when
+			-- the window is too close to the left edge.
+			local roomLeft, roomRight = left - 14, UIParent:GetWidth() - right - 14
+			if roomLeft >= w or roomLeft >= roomRight then
+				window:SetPoint("TOPRIGHT", anchor, "TOPLEFT", -14, 4)
+			else
+				window:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 14, 4)
+			end
+		end
 	else
 		window:SetPoint("CENTER", UIParent, "CENTER", 0, 80)
 	end
 	window:Show()
 	Refresh()
+end
+
+function ns:ShowBagOptions(bag, anchor)
+	ns:ShowMenu(ns.GetBagDisplayName(bag), function(add)
+		EachOption(bag, add)
+	end, anchor, "left")
 end

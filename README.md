@@ -10,12 +10,17 @@ For client 1.60.1 (Interface 16001).
 
 ## Features
 
-- **Bag sections:** items grouped under each physical bag, headed by the bag's icon, name and
-  used / total. Prefer one big grid? Switch to the unified layout.
+- **Three layouts:** **By bag** groups items under each physical bag, headed by the bag's icon,
+  name and used / total. **By type** sorts them into Quest, Equipment, Consumables, Trade Goods,
+  Ammo, Keys, Junk and Other, holding still while your bags are open; fold away any category.
+  **Unified** is one big grid.
+- **Unify stacks:** several stacks of one item show as a single slot with the total in its
+  corner; its tooltip says how many bag spaces they use. Switch it off to rearrange them.
 - **Slide-out bag dock:** your equipped bags live in a dock on the window's left edge instead of
   in the item grid. Open it with the backpack tab. The keyring sits on the key plate once a
   character has one. When the window is too short for it, the dock lies along the window's top
-  instead, with its tab at the right end.
+  instead, with its tab at the right end. Don't need it? Hide it, and bring it out only when you
+  want it.
 - **Bag options for each bag:** Assign To, Ignore Clean Up / Sell Junk, Move Up / Move Down,
   Rename, Empty & Unequip. They're styled like the game's own menus and work with a controller.
 - **Reorder bags:** swap two bags, contents and all, by drag and drop or Move Up / Move Down. A
@@ -27,10 +32,15 @@ For client 1.60.1 (Interface 16001).
 - **Quest item badges:** a quest item you're still collecting gets a gold "?" (with Blizzard's
   gold border); one you have enough of gets a green border and a checkmark; one that no quest in
   your log needs any more gets a red border and a red "?". Their tooltips say so. A quest item an objective
-  counts shows that progress where the stack number goes: "8/15", green once complete.
+  counts shows that progress where the stack number goes: "8/15", green once complete. Ordinary
+  items a quest asks you to collect (a reagent, meat, cloth) get the gold and green marks and the
+  progress too, and By type lists them under Quest while the quest lasts.
 - **Ammo counter:** for Hunters and anyone whose ranged weapon uses ammo, a small on-screen
-  badge shaped like an inventory slot: your ammo's icon with the total in the corner, in yellow when low and red when nearly out. Drag it
+  badge shaped like an inventory slot: your ammo's icon with the total in the corner, in yellow when low and red when nearly out. Three looks (Slot, Plate or Number). Shift-drag it
   wherever you like; it's made for glancing at during controller play.
+- **Quick menu** on the settings cog: layout, Unify stacks, the bag dock and every settings page,
+  one press away.
+- **Settings per character,** so each character can have its own layout, dock and ammo counter.
 - **Padlocks** on locked items, so "Item is locked." always has a visible culprit.
 - **Plays nicely with everything:** every icon Blizzard or another addon draws on bag items
   (new-item glow, junk coins, quest marks, upgrade arrows, item levels, search dimming) still
@@ -51,12 +61,15 @@ Combined bags must be on (the default with a controller).
 | Where | Controller | Mouse |
 |---|---|---|
 | Item | Blizzard's usual item actions | Blizzard's usual item actions |
-| **LB / RB** | Jump to the first slot of the previous / next bag | |
+| **LB / RB** | Jump to the previous / next bag (By type: category) | |
+| **LT** | Open or close the bag dock | |
+| **RT** | Jump to the settings cog; again to go back | |
 | Section header | Move onto it: its items light up. **A** or **Y**: that bag's options | Right-click: that bag's options. Drag onto another header: swap the two bags |
+| Category header (By type) | **A** or **Y**: fold it away or back | Click: same |
 | Backpack tab (left edge, or top when the dock lies along the top) | Move onto it, press **A**: open or close the dock | Click: open or close the dock |
 | Docked bag | **A**: pick up / place / swap. **X**: Blizzard's collapse. **Y**: Blizzard's bag menu | Drag onto another bag to swap; drag off to unequip. Right-click: the bag's menu |
 | Key plate (end of the dock) | The keyring, once the character has one | Same |
-| Settings cog (title bar, right) | Move onto it, press **A** | Click |
+| Settings cog (title bar, right) | Move onto it (or **RT**), press **A**: the quick menu | Click: the quick menu |
 | Portrait | **Y**: Blizzard's Combined Backpack menu (Clean Up Bags, etc.) | Click: same, plus Show/Hide Bag Dock and Bagsy Settings |
 | Title bar | | Drag: move the bag window until it closes; it always opens in the default spot. The menu opens from the portrait only |
 
@@ -82,19 +95,21 @@ Bag moves aren't possible in combat or during a flight; the game blocks them, an
 
 ## Settings
 
-Open with the cog, `/bagsy`, or (with a mouse) the portrait menu. The first time you log in, a
+Open with the cog's quick menu, `/bagsy`, or (with a mouse) the portrait menu. Settings are
+saved per character. The first time you log in, a
 welcome screen shows what Bagsy does and offers the main choices; bring it back with
 `/bagsy welcome` or the button on the General tab.
 
 Tabs down the left; with a controller, **LB / RB** switch tabs, **A** changes a setting and **B** closes.
 
-- **General:** inventory layout (by bag or unified), the portrait count (free, used / total, or
+- **General:** inventory layout (By bag, By type or Unified), Unify stacks, the portrait count (free, used / total, or
   hidden), and bag names and capacities in headers.
 - **Quest Items:** the quest badges (gold "collecting", green "ready to turn in", red "no longer
   needed") and "8/15" progress on items, with a preview of each badge.
-- **Bag Dock:** free space on docked bags, the slide animation and its speed.
-- **Ammo:** show or lock the ammo counter, and reset its position.
-- **Controller:** LB / RB jumps between bag sections, plus a reminder of the controls.
+- **Bag Dock:** show or hide the dock, free space on docked bags, the slide animation and its speed.
+- **Ammo:** show the ammo counter, pick its look, and reset its position.
+- **Controller:** LB / RB jumps between sections, LT for the bag dock, RT for the settings cog,
+  plus a reminder of the controls.
 - **Bags:** rename each bag, see its assignment, and move standard bags up or down.
 
 Key bindings for "Open Bagsy settings" and "Show / hide the bag dock" are under
@@ -126,6 +141,8 @@ Options > Keybindings > AddOns > Bagsy.
   objective naming it is done, or, for an item a quest only mentions (like one to deliver), when
   that quest is complete. Items that start a quest keep Blizzard's "!" badge. An item for a quest
   you haven't picked up yet shows red, since no quest in your log needs it.
+  Ordinary items count when an objective in your log names them exactly ("Crisp Spider Meat:
+  2/5"); they never show red.
 - **In combat,** the settings and bag-options windows can't open with a controller.
 
 ## Reporting a problem
@@ -148,11 +165,12 @@ Clone it straight into `Interface\AddOns\Bagsy` to run it from source.
 | `Bags.lua` | Bag information: counts, names, assignments, icons |
 | `Window.lua` | Layout of Blizzard's bag window, settings cog, capacity |
 | `WindowMove.lua` | Drag the title bar to move the bag window (until it closes) |
-| `Sections.lua` | Bag sections, headers, header drag and drop |
+| `Sections.lua` | Bag sections, headers, header drag and drop, unified stacks |
+| `Categories.lua` | By type layout: item categories, unify stacks, stack totals |
 | `Drawer.lua` | The bag dock and its tab |
-| `Navigation.lua` | Controller focus watcher: dock, headers, LB / RB, A / Y on Bagsy's buttons |
+| `Navigation.lua` | Controller focus watcher: dock, headers, LB / RB, LT / RT, A / Y on Bagsy's buttons |
 | `Unequip.lua` | Empty & Unequip, bag swaps |
-| `BagOptions.lua` | The bag options window and menu |
+| `BagOptions.lua` | Bagsy's menu window: bag options and the cog's quick menu |
 | `Locks.lua` | Padlocks on locked items |
 | `Ammo.lua` | The on-screen ammo counter |
 | `QuestBadges.lua` | Quest item badges (gold "collecting", green "enough", red "no longer needed"), progress counts, tooltip lines |
@@ -160,7 +178,7 @@ Clone it straight into `Interface\AddOns\Bagsy` to run it from source.
 | `ArtData.lua`, `Media/` | Dock, cog and badge art, generated by `art_src/slice_dock.py` |
 | `art_src/` | Source art and the slicing script. Not packaged |
 | `docs/` | Developer notes. Not packaged |
-| `tests/` | Local simulation tests for bag moves (not in git). Not packaged |
+| `tests/` | Local simulation tests (not in git). Not packaged |
 
 ### Releasing on CurseForge
 

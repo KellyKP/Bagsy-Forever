@@ -12,6 +12,11 @@
 --                  to remove
 -- Items that start a quest ("!") are left alone.
 --
+-- Ordinary items an objective counts (a reagent, meat, cloth: "Crisp Spider Meat: 2/5") get the
+-- same treatment while that quest is in your log: a gold border and "?" while you're collecting,
+-- green and a checkmark once you have enough. They're matched by their exact name in an item
+-- objective only, and never get the red "safe to remove" badge.
+--
 -- Quest progress: for an item an objective counts (e.g. "Gnoll Paw: 8/15"), the stack number in
 -- the corner shows that progress instead, "8/15", in green once it's complete. Blizzard's own
 -- count is made transparent while Bagsy's shows; the numbers are the quest log's own.
@@ -28,11 +33,13 @@ L.NO_QUEST_TOOLTIP = "No quest in your log needs this item. It's safe to remove.
 L.ENOUGH_TOOLTIP = "You have enough of this for your quests. Ready to turn in."
 
 local quests = {}            -- { text, objectives = { { text, finished } }, complete, useItem }
+local wanted = {}            -- item name (lower case) -> { have, need, done } from item objectives
 local ready = false          -- the quest log has reported at least once
 local itemState = {}         -- itemID -> "enough" | "unneeded", for the tooltip
 
 local STATES = {
 	collecting = { art = "BadgeInProgress", keepGold = true }, -- badge only; Blizzard's gold border stays
+	collectingPlain = { art = "BadgeInProgress", r = 1, g = 0.82, b = 0 }, -- an ordinary item: our gold border
 	unneeded = { art = "BadgeNoQuest", r = 1, g = 0.22, b = 0.15 },
 	enough = { atlas = "common-icon-checkmark", fallback = [[Interface\RaidFrame\ReadyCheck-Ready]], r = 0.3, g = 1, b = 0.3 },
 }
@@ -46,8 +53,32 @@ end
 -- What the quest log needs
 --------------------------------------------------------------------------------
 
+-- The item an objective counts, from its text: "Crisp Spider Meat: 2/5" (or "2/5 Crisp Spider
+-- Meat"). nil when the text has no count.
+local function ObjectiveItem(text)
+	return text:match("^(.-):%s*%d+%s*/%s*%d+%s*$") or text:match("^%d+%s*/%s*%d+%s+(.-)%s*$")
+end
+
+-- Adds an item objective to `wanted`. An item two quests count is still being collected while
+-- either needs more; the corner shows the first that does.
+local function Want(list, objective)
+	if objective.type and objective.type ~= "item" then
+		return
+	end
+	local name = ObjectiveItem(objective.text)
+	local need = objective.need
+	if not (name and name ~= "" and need and need > 0) then
+		return
+	end
+	local entry = { have = objective.finished and need or (objective.have or 0), need = need, done = objective.finished }
+	local old = list[name]
+	if not old or (old.done and not entry.done) then
+		list[name] = entry
+	end
+end
+
 local function RebuildQuestText()
-	local list = {}
+	local list, want = {}, {}
 	local count = C_QuestLog.GetNumQuestLogEntries and C_QuestLog.GetNumQuestLogEntries() or 0
 	for index = 1, count do
 		local info = C_QuestLog.GetInfo(index)
@@ -63,12 +94,15 @@ local function RebuildQuestText()
 				for _, objective in ipairs(C_QuestLog.GetQuestObjectives(info.questID) or {}) do
 					local text = (objective.text or ""):lower()
 					parts[#parts + 1] = text
-					quest.objectives[#quest.objectives + 1] = {
+					local entry = {
 						text = text,
+						type = objective.type,
 						finished = objective.finished and true or false,
 						have = objective.numFulfilled,
 						need = objective.numRequired,
 					}
+					quest.objectives[#quest.objectives + 1] = entry
+					Want(want, entry)
 				end
 			end
 			if info.questID and C_QuestLog.IsComplete then
@@ -84,7 +118,7 @@ local function RebuildQuestText()
 			list[#list + 1] = quest
 		end
 	end
-	quests = list
+	quests, wanted = list, want
 end
 
 -- How an item's name can appear in quest text. Quest text rarely spells out a delivery item's
@@ -163,10 +197,32 @@ local function StateFor(name, id)
 	return state or "enough", progress
 end
 
--- The state of an ordinary quest item (gold border, not "!"), or nil.
+-- Whether an item objective in your quest log counts this item, by name (Categories.lua files
+-- such items under Quest while the quest lasts).
+function ns.QuestCounts(name)
+	return name ~= nil and wanted[name:lower()] ~= nil
+end
+
+-- An ordinary item that an item objective in the log counts: "collectingPlain" or "enough", the
+-- progress, or nil.
+local function PlainState(name)
+	local want = wanted[name]
+	if not want then
+		return nil
+	end
+	local done = want.done or want.have >= want.need
+	return done and "enough" or "collectingPlain", { have = want.have, need = want.need, done = done }
+end
+
+-- The state of a quest item (gold border, not "!") or of an ordinary item a quest objective
+-- counts; nil for anything else.
 local function ItemState(bag, slot)
 	local quest = C_Container.GetContainerItemQuestInfo(bag, slot)
-	if not (quest and quest.isQuestItem) or quest.questID then
+	if quest and quest.questID then
+		return nil -- starts a quest: Blizzard's "!"
+	end
+	local isQuestItem = quest and quest.isQuestItem
+	if not isQuestItem and not next(wanted) then
 		return nil
 	end
 	local info = C_Container.GetContainerItemInfo(bag, slot)
@@ -177,6 +233,10 @@ local function ItemState(bag, slot)
 	local name = info.itemName or C_Item.GetItemNameByID(id)
 	if not name or name == "" then
 		return nil -- not loaded yet; checked again on the next update
+	end
+	if not isQuestItem then
+		local state, progress = PlainState(name:lower())
+		return state, state and id, progress
 	end
 	local state, progress = StateFor(name:lower(), id)
 	return state, id, progress
@@ -207,6 +267,12 @@ local function Overlay(button)
 	o.badge:Hide()
 	overlays[button] = o
 	return o
+end
+
+-- Whether a button shows quest progress in its corner (Categories.lua leaves those alone).
+function ns.QuestProgressShown(button)
+	local o = overlays[button]
+	return o ~= nil and o.progress ~= nil and o.progress:IsShown()
 end
 
 -- "8/15" in the stack corner, over Blizzard's count (made transparent meanwhile).

@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: Bagsy
-## Notes: Blizzard's Combined Backpack, organized by bag: bag sections, a slide-out bag dock, bag names, and full controller support.
+## Notes: Blizzard's Combined Backpack, organized: bag sections or By type, merged stacks, a slide-out bag dock, quest item tracking, and full controller support.
 ## Author: KellyKP
-## Version: 1.1.1
+## Version: 1.2.0
 ## Category: Inventory
 ## Category-enUS: Inventory
 ## X-License: MIT
@@ -19,6 +19,7 @@ Window.lua
 WindowMove.lua
 Drawer.lua
 Sections.lua
+Categories.lua
 Locks.lua
 QuestBadges.lua
 Ammo.lua

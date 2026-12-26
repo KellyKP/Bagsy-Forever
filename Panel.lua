@@ -21,7 +21,7 @@ L.TAB_AMMO = "Ammo"
 L.TAB_CONTROLLER = "Controller"
 L.TAB_BAGS = "Bags"
 L.LAYOUT_LABEL = "Inventory layout"
-L.LAYOUT_DESC = "One section per bag, or every item in one grid."
+L.LAYOUT_DESC = "A section per bag, a section per kind of item, or one grid."
 L.LAYOUT_BYBAG = "By bag"
 L.PORTRAIT_LABEL = "Portrait count"
 L.PORTRAIT_DESC = "The number on the bag portrait."
@@ -34,23 +34,37 @@ L.Q_COLLECTING = "Still collecting"
 L.Q_READY = "Ready to turn in"
 L.Q_UNNEEDED = "No longer needed"
 L.BADGES_LABEL = "Quest item badges"
-L.BADGES_DESC = "Gold, green and red marks with tooltip notes."
+L.BADGES_DESC = "Gold, green and red marks with tooltip notes, also on items a quest asks you to collect."
 L.PROGRESS_LABEL = "Quest progress on items"
 L.PROGRESS_DESC = "\"3/8\" in place of the stack number."
+L.UNIFY_LABEL = "Unify stacks"
+L.UNIFY_DESC = "Several stacks of one item show as one, with the total (By bag: within each bag)."
+L.QUICK_LAYOUT = "Inventory layout"
+L.QUICK_DOCK = "Bag dock"
+L.QUICK_OPEN_DOCK = "Open the bag dock"
+L.DOCK_SHOW_LABEL = "Show the bag dock"
+L.DOCK_SHOW_DESC = "Off: no dock or tab. LT (or the dock key binding) still brings it out for a while."
 L.FREE_LABEL = "Free space on docked bags"
 L.FREE_DESC = "The free-slot number on each bag in the dock."
 L.ANIM_LABEL = "Animate the dock"
 L.ANIM_DESC = "Slide in and out instead of appearing."
 L.SPEED_LABEL = "Animation speed"
 L.SPEED_DESC = "How fast the dock slides."
-L.AMMO_PREVIEW = "Preview. Turns yellow below 200 and red below 50. Drag it anywhere on screen with the mouse."
+L.AMMO_PREVIEW = "Preview. Turns yellow below 200 and red below 50. Shift-drag it anywhere on screen with the mouse."
 L.AMMO_SHOW_LABEL = "Show the ammo counter"
 L.AMMO_SHOW_DESC = "Only on characters whose ranged weapon uses ammo."
-L.AMMO_LOCK_LABEL = "Lock it in place"
-L.AMMO_LOCK_DESC = "Stops it catching mouse clicks."
+L.AMMO_THEME_LABEL = "Look"
+L.AMMO_THEME_DESC = "An item slot, an icon on a plate, or a big number."
+L.AMMO_THEME_SLOT = "Slot"
+L.AMMO_THEME_PLATE = "Plate"
+L.AMMO_THEME_NUMBER = "Number"
 L.RESET_POSITION = "Reset position"
 L.LBRB_LABEL = "LB / RB jumps between bags"
 L.LBRB_DESC = "Lands on the first slot of the previous or next bag."
+L.LT_LABEL = "LT opens the bag dock"
+L.LT_DESC = "Press LT to open or close the dock, with the cursor on its first bag."
+L.RT_LABEL = "RT jumps to settings"
+L.RT_DESC = "Press RT to put the cursor on the settings cog. Press it again to go back."
 L.HINT_A = "Tab or cog: open it"
 L.HINT_Y = "Header: bag options"
 L.HINT_X = "Docked bag: collapse"
@@ -281,7 +295,8 @@ end
 local function BuildGeneral()
 	local page = NewPage("general", L.TAB_GENERAL)
 	Row(page, L.LAYOUT_LABEL, L.LAYOUT_DESC,
-		Segmented(page, "layout", { { "separate", L.LAYOUT_BYBAG }, { "unified", L.UNIFIED } }))
+		Segmented(page, "layout", { { "separate", L.LAYOUT_BYBAG }, { "type", L.LAYOUT_BYTYPE }, { "unified", L.UNIFIED } }))
+	Row(page, L.UNIFY_LABEL, L.UNIFY_DESC, Switch(page, "unifyStacks"))
 	Row(page, L.PORTRAIT_LABEL, L.PORTRAIT_DESC,
 		Segmented(page, "capacityMode", { { "free", L.FREE_SHORT }, { "usedtotal", L.USED_TOTAL_LABEL }, { "hidden", HIDE or "Hidden" } }))
 	Row(page, L.NAMES_LABEL, L.NAMES_DESC, Switch(page, "showHeaderNames"))
@@ -340,6 +355,7 @@ end
 
 local function BuildDock()
 	local page = NewPage("dock", L.TAB_DOCK)
+	Row(page, L.DOCK_SHOW_LABEL, L.DOCK_SHOW_DESC, Switch(page, "showDock"))
 	Row(page, L.FREE_LABEL, L.FREE_DESC, Switch(page, "showBagCapacity"))
 	Row(page, L.ANIM_LABEL, L.ANIM_DESC, Switch(page, "animateDrawer"))
 	Row(page, L.SPEED_LABEL, L.SPEED_DESC,
@@ -356,11 +372,14 @@ local function BuildAmmo()
 	note:SetPoint("RIGHT", box, "RIGHT", -14, 0)
 	note:SetText(L.AMMO_PREVIEW)
 	table.insert(refreshers, function()
-		-- The character's own ammo when it has some; otherwise a sample.
+		-- In the chosen look, with the character's own ammo when it has some; otherwise a sample.
+		ns.ApplyAmmoTheme(badge, ns.db.ammoTheme)
 		ns.FillAmmoBadge(badge, 1342)
 	end)
 	Row(page, L.AMMO_SHOW_LABEL, L.AMMO_SHOW_DESC, Switch(page, "showAmmoCounter"))
-	Row(page, L.AMMO_LOCK_LABEL, L.AMMO_LOCK_DESC, Switch(page, "lockAmmoCounter"))
+	Row(page, L.AMMO_THEME_LABEL, L.AMMO_THEME_DESC, Segmented(page, "ammoTheme",
+		{ { "slot", L.AMMO_THEME_SLOT }, { "plate", L.AMMO_THEME_PLATE }, { "number", L.AMMO_THEME_NUMBER } }))
+
 	local reset = GoldButton(page, L.RESET_POSITION, function()
 		ns:ResetAmmoCounter()
 	end)
@@ -414,6 +433,8 @@ end
 local function BuildController()
 	local page = NewPage("pad", L.TAB_CONTROLLER)
 	Row(page, L.LBRB_LABEL, L.LBRB_DESC, Switch(page, "shoulderSections"))
+	Row(page, L.LT_LABEL, L.LT_DESC, Switch(page, "triggerDock"))
+	Row(page, L.RT_LABEL, L.RT_DESC, Switch(page, "triggerTop"))
 	local y = page.y
 	HintTile(page, 0, y, "A", L.HINT_A)
 	HintTile(page, 278, y, "Y", L.HINT_Y)
@@ -757,7 +778,14 @@ local function CreatePanel()
 	table.insert(refreshers, RefreshBags)
 end
 
-function ns:OpenPanel()
+-- Change a setting from outside the panel (the cog's quick menu).
+function ns:SetSetting(key, value)
+	ns.db[key] = value
+	Changed(key)
+end
+
+-- tab: open on that page ("general", "quest", "dock", "ammo", "pad", "names").
+function ns:OpenPanel(tab)
 	if ns:IsRestricted() and ns.IsGamepadUI() then
 		UIErrorsFrame:AddMessage(L.PANEL_COMBAT, ns.COLORS.warning:GetRGB())
 		return
@@ -769,9 +797,54 @@ function ns:OpenPanel()
 	for _, refresh in ipairs(refreshers) do
 		refresh()
 	end
+	if tab and pages[tab] then
+		current = tab
+	end
 	ShowTab(current)
 	panel:Show()
 	NavRefresh()
+end
+
+-- The cog's quick menu: the layout, the bag dock (shown or not, and open it now, even when it's
+-- hidden), and a way into each settings page. Bagsy's own menu window (BagOptions.lua).
+function ns:ShowQuickMenu(anchor)
+	ns:ShowMenu(L.PANEL_TITLE, function(add)
+		add("title", L.QUICK_LAYOUT)
+		for _, choice in ipairs({ { "separate", L.LAYOUT_BYBAG }, { "type", L.LAYOUT_BYTYPE }, { "unified", L.UNIFIED } }) do
+			add("radio", choice[2], function()
+				return ns.db.layout == choice[1]
+			end, function()
+				ns:SetSetting("layout", choice[1])
+			end)
+		end
+		add("check", L.UNIFY_LABEL, function()
+			return ns.db.unifyStacks
+		end, function()
+			ns:SetSetting("unifyStacks", not ns.db.unifyStacks)
+		end)
+		add("title", L.QUICK_DOCK)
+		add("check", L.DOCK_SHOW_LABEL, function()
+			return ns.db.showDock
+		end, function()
+			ns:SetSetting("showDock", not ns.db.showDock)
+		end)
+		add("button", L.QUICK_OPEN_DOCK, function()
+			if ns.DockHidden() then
+				ns:PeekDock()
+			else
+				ns:SetDrawerOpen(true, false, true)
+			end
+		end)
+		add("title", L.SETTINGS)
+		for _, t in ipairs(TABS) do
+			add("button", t.label, function()
+				-- Open after the menu has closed and handed controller focus back.
+				RunNextFrame(function()
+					ns:OpenPanel(t.id)
+				end)
+			end)
+		end
+	end, anchor, "below", { combat = L.PANEL_COMBAT })
 end
 
 -- The look and controls, shared with the welcome screen (Welcome.lua). Their switches register

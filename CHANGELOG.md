@@ -1,5 +1,53 @@
 # Changelog
 
+## 1.2.0
+
+### New
+
+- **By type layout:** a third inventory layout, beside By bag and Unified. Items are sorted into
+  Quest, Equipment, Consumables, Trade Goods, Ammo, Keys, Junk and Other, with your empty slots
+  at the bottom. The order holds still while your bags are open, so looting never moves things
+  under the cursor, and sorts again the next time you open them. Fold a category away from its
+  header (click, or A / Y with a controller); LB / RB jump between categories. Item tooltips
+  say which bags hold the item.
+- **Unify stacks:** several stacks of the same item show as one slot with the total in its
+  corner, and its tooltip says how many bag spaces they use. By bag merges within each bag; By
+  type and Unified merge across all your bags. On by default; switch it off on the General tab
+  or in the cog menu (do that to rearrange those stacks).
+- **Cog quick menu:** the settings cog in the title bar now opens a menu: pick the layout, turn
+  Unify stacks on or off, show or open the bag dock, or go straight to any settings page.
+- **RT jumps to the settings cog** with a controller, and RT again takes you back to where you
+  were.
+- **LT opens and closes the bag dock** with a controller, with the cursor on the first bag.
+- **Hide the bag dock:** "Show the bag dock" on the Bag Dock tab. With it off there's no dock
+  and no tab; LT, the cog menu or the dock key binding still bring it out for a moment.
+- **Ammo counter looks:** Slot (as before, still the default), Plate (the icon and the full count
+  on a dark plate) or Number (a small icon and a big count). Pick one on the Ammo tab, with a
+  live preview.
+- **Settings per character:** a hunter can have the ammo counter and a mage none. Your current
+  settings are copied to each character the first time it logs in, so nothing changes until you
+  change it. The welcome screen still shows once per account.
+- Every new option can be switched off on its settings tab.
+
+### Changed
+
+- Quest item badges and progress now also cover ordinary items a quest asks you to collect,
+  like a reagent or meat ("Crisp Spider Meat: 2/5"), not just items the game marks as quest
+  items: a gold border and "?" with the count while you're collecting, green with a checkmark
+  once you have enough. In the By type layout they're listed under Quest while the quest is in
+  your log.
+- The ammo counter now moves with **Shift-drag**, so a stray drag never moves it. This replaces
+  the "Lock it in place" setting.
+
+### Fixed
+
+- Bag sections no longer slide up under the search box when another addon adds a line to the bag
+  window (BootyBayBroker's bag value under the money, for example).
+- When the bag dock lies along the top of the window, its tab now tucks behind the title bar
+  instead of drawing over it.
+- Bagsy's menus (bag options, the cog menu) and the rename box never go off screen: near an edge
+  they open on the side that has room.
+
 ## 1.1.1
 
 - When the bag window is too short for the bag dock (a backpack and little else), the dock lies

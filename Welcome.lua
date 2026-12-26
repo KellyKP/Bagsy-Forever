@@ -28,7 +28,7 @@ L.F_AMMO = "Ammo counter"
 L.F_AMMO_DESC = "Your ammo at a glance, anywhere on screen."
 L.F_PAD = "Made for controllers"
 L.F_PAD_DESC = "Reach every bag, header and menu with the pad."
-L.W_LAYOUT = "Inventory layout"
+L.W_LAYOUT = "Layout"
 L.W_BADGES = "Quest item badges"
 L.W_PROGRESS = "Quest progress on items"
 L.W_PROGRESS_DESC = "\"3/8\" in place of the stack number."
@@ -163,7 +163,7 @@ local function Build()
 	UI.Solid(box, "BACKGROUND", C.inset):SetAllPoints()
 	UI.Outline(box, C.line)
 	Heading(box, L.SET_UP, 18, 14, 320)
-	local first = UI.Segmented(box, "layout", { { "separate", L.LAYOUT_BYBAG }, { "unified", L.UNIFIED } })
+	local first = UI.Segmented(box, "layout", { { "separate", L.LAYOUT_BYBAG }, { "type", L.LAYOUT_BYTYPE }, { "unified", L.UNIFIED } })
 	Choice(box, 58, L.W_LAYOUT, nil, first)
 	Choice(box, 108, L.W_BADGES, nil, UI.Switch(box, "markUnneededQuestItems"))
 	Choice(box, 152, L.W_PROGRESS, L.W_PROGRESS_DESC, UI.Switch(box, "showQuestProgress"))
@@ -186,7 +186,7 @@ local function Build()
 
 	-- Seen once it closes, however it closes.
 	welcome:HookScript("OnHide", function(self)
-		ns.db.seenWelcome = true
+		ns.adb.seenWelcome = true
 		if GamepadMode and GamepadMode.FrameControlsManager and ns.IsGamepadUI() then
 			GamepadMode.FrameControlsManager:FrameHidden(self)
 		end
@@ -222,11 +222,11 @@ function ns:ShowWelcome()
 end
 
 ns:On("Init", function()
-	if ns.db.seenWelcome then
+	if ns.adb.seenWelcome then
 		return
 	end
 	C_Timer.After(3, function()
-		if not ns.db.seenWelcome then
+		if not ns.adb.seenWelcome then
 			ns:ShowWelcome()
 		end
 	end)

@@ -9,7 +9,6 @@ local M = ns.M
 local L = ns.L
 
 local headers = {}          -- [bagID] = header frame (addon-owned)
-ns.headers = headers
 ns.sectionOrder = {}        -- bag IDs that have slots, in physical order
 ns.firstItemByBag = {}      -- [bagID] = first visible vanilla item button
 ns.buttonBag = setmetatable({}, { __mode = "k" }) -- addon button -> bagID (for LB/RB)
@@ -335,6 +334,44 @@ local function SetParked(button, park)
 	ns.SetNavIgnored(button, park)
 end
 
+-- Unify stacks: the extra stacks of a unified item wait invisible and unclickable right under
+-- the stack that stands for them. Unlike parking, they get no skip mark for the controller, so
+-- nothing can stay skipped by mistake; if the cursor ever lands on one, the focus watcher
+-- (Navigation.lua) moves it to the visible stack at once.
+local tucked = setmetatable({}, { __mode = "k" }) -- tucked stack -> the stack standing for it
+
+local function Untuck(button)
+	if tucked[button] then
+		tucked[button] = nil
+		button:SetAlpha(1)
+		button:EnableMouse(true)
+	end
+end
+
+local function Tuck(buttons, rep)
+	-- The stack standing for the group can change (a stack moved or used up). If the new one is
+	-- still tucked under one of the others, free it first, or anchoring them to it would loop.
+	-- The layout places it right after this.
+	if tucked[rep] then
+		rep:ClearAllPoints()
+		Untuck(rep)
+	end
+	for _, button in ipairs(buttons) do
+		SetParked(button, false) -- a parked button first loses its skip mark
+		button:ClearAllPoints()
+		button:SetPoint("CENTER", rep, "CENTER", 0, 0)
+		button:SetAlpha(0)
+		button:EnableMouse(false)
+		tucked[button] = rep
+	end
+end
+
+
+-- The visible stack a tucked one stands under, or nil.
+function ns.TuckedUnder(button)
+	return button and tucked[button]
+end
+
 local function PlaceGrid(buttons, content, startIndex, top)
 	local col, row
 	for i, button in ipairs(buttons) do
@@ -343,16 +380,80 @@ local function PlaceGrid(buttons, content, startIndex, top)
 		row = math.floor((index - 1) / M.COLS)
 		button:ClearAllPoints()
 		button:SetPoint("TOPLEFT", content, "TOPLEFT", col * M.STEP, -(top + row * M.STEP))
+		Untuck(button)
 		SetParked(button, false)
 	end
 end
 
 local function ParkAll(buttons, content)
 	for _, button in ipairs(buttons) do
+		Untuck(button)
 		button:ClearAllPoints()
 		button:SetPoint("TOPLEFT", content, "TOPLEFT", 0, 0)
 		SetParked(button, true)
 	end
+end
+
+--------------------------------------------------------------------------------
+-- Category headers (By type): the same look as a bag header; click (or A / Y with a controller)
+-- folds the category away. No bag menu: a category isn't a bag.
+--------------------------------------------------------------------------------
+
+local catHeaders = {}       -- [category id] = header
+local catOf = setmetatable({}, { __mode = "k" })
+
+function ns.HeaderCategory(button)
+	return button and catOf[button]
+end
+
+local function CreateCategoryHeader(cat)
+	local header = CreateFrame("Button", nil, ns.content)
+	header:SetSize(M.GRID_W, M.HEADER_H)
+	header.NavAnchor = header:CreateTexture(nil, "BACKGROUND")
+	header.NavAnchor:SetSize(M.SLOT, M.HEADER_H)
+	header.NavAnchor:SetPoint("TOPLEFT", header, "TOPLEFT", 2, 0)
+	ns:WhenUnrestricted(header, function()
+		if SmartNavigation_SetCustomCursorAnchorPointForFrame and CreateAnchor then
+			SmartNavigation_SetCustomCursorAnchorPointForFrame(header, CreateAnchor("CENTER", header.NavAnchor, "CENTER", 0, 0))
+		end
+	end)
+	header.Icon = header:CreateTexture(nil, "ARTWORK")
+	header.Icon:SetSize(16, 16)
+	header.Icon:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", 2, 4)
+	header.Icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	header.Name = header:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	header.Name:SetPoint("LEFT", header.Icon, "RIGHT", 5, 0)
+	header.Name:SetJustifyH("LEFT")
+	header.Count = header:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	header.Count:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", -2, 6)
+	header.Divider = header:CreateTexture(nil, "ARTWORK")
+	header.Divider:SetAtlas("Options_HorizontalDivider", true)
+	header.Divider:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", -2, 0)
+	header.Divider:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", 2, 0)
+	header:RegisterForClicks("LeftButtonUp")
+	header:SetScript("OnClick", function()
+		PlaySound(SOUNDKIT.U_CHAT_SCROLL_BUTTON)
+		ns:ToggleCategory(cat.id)
+	end)
+	catHeaders[cat.id] = header
+	catOf[header] = cat.id
+	return header
+end
+
+-- The header for `cat`, filled in: its icon, name, and how many slots it holds.
+local function CategoryHeader(cat, count)
+	local header = catHeaders[cat.id] or CreateCategoryHeader(cat)
+	local collapsed = ns.IsCategoryCollapsed(cat.id)
+	header.Icon:SetTexture(cat.icon)
+	header.Icon:SetDesaturated(collapsed)
+	header.Name:SetText(cat.label)
+	header.Name:SetTextColor((collapsed and ns.COLORS.disabled or ns.COLORS.section):GetRGB())
+	header.Count:SetText(count)
+	header.Count:SetTextColor((collapsed and ns.COLORS.disabled or ns.COLORS.subtle):GetRGB())
+	header:ClearAllPoints()
+	header:Show()
+	header.used = true
+	return header
 end
 
 -- Returns content height. Combat-safe: only anchors and shows/hides non-protected regions.
@@ -361,10 +462,41 @@ function ns:LayoutSections(content)
 	local separate = ns.db.layout == "separate"
 	wipe(ns.sectionOrder)
 	wipe(ns.firstItemByBag)
+	ns.ResetUnifyGroups() -- Categories.lua
+
+	for _, header in pairs(catHeaders) do
+		header.used = false
+	end
+	if ns.db.layout == "type" then
+		for _, header in pairs(headers) do
+			header:Hide()
+		end
+		local height = ns.LayoutByType(bags, byBag, {
+			content = content,
+			Place = function(buttons, startIndex, top)
+				PlaceGrid(buttons, content, startIndex, top)
+			end,
+			Park = function(buttons)
+				ParkAll(buttons, content)
+			end,
+			Tuck = Tuck,
+			Header = CategoryHeader,
+		})
+		for _, header in pairs(catHeaders) do
+			if not header.used then
+				header:Hide()
+			end
+		end
+		return height
+	end
+	for _, header in pairs(catHeaders) do
+		header:Hide()
+	end
 
 	local used = {}
 	local y = 0
 	local unifiedIndex = 1
+	local unifiedButtons = {}
 
 	for _, bag in ipairs(bags) do
 		local buttons = byBag[bag]
@@ -389,6 +521,7 @@ function ns:LayoutSections(content)
 					ParkAll(buttons, content)
 					y = y + M.COLLAPSED_GAP - M.HEADER_GAP
 				else
+					buttons = ns.UnifyButtons(bags, byBag, buttons, Tuck) -- this bag's stacks only
 					PlaceGrid(buttons, content, 1, y)
 					ns.firstItemByBag[bag] = buttons[1]
 					local rows = math.ceil(#buttons / M.COLS)
@@ -398,9 +531,9 @@ function ns:LayoutSections(content)
 				if collapsed then -- vanilla gamepad collapse only
 					ParkAll(buttons, content)
 				else
-					PlaceGrid(buttons, content, unifiedIndex, 0)
-					ns.firstItemByBag[bag] = buttons[1]
-					unifiedIndex = unifiedIndex + #buttons
+					for _, b in ipairs(buttons) do
+						unifiedButtons[#unifiedButtons + 1] = b -- placed after the loop, stacks merged
+					end
 				end
 			end
 		end
@@ -410,6 +543,17 @@ function ns:LayoutSections(content)
 		if not used[bag] then
 			header:Hide()
 		end
+	end
+
+	-- Unified: one grid in bag order, each item's stacks merged across bags (Unify stacks).
+	if not separate then
+		local shown = ns.UnifyButtons(bags, byBag, unifiedButtons, Tuck)
+		PlaceGrid(shown, content, 1, 0)
+		for _, b in ipairs(shown) do
+			local bag = b:GetBagID()
+			ns.firstItemByBag[bag] = ns.firstItemByBag[bag] or b
+		end
+		unifiedIndex = #shown + 1
 	end
 
 	if separate then

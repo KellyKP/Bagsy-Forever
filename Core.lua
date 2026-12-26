@@ -10,20 +10,27 @@ local ADDON, ns = ...
 
 ns.MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"
 
+-- Settings, per character (BagsyCharDB.settings). A character's first login with per-character
+-- settings copies the account-wide settings from earlier versions (BagsyDB), so nobody starts
+-- over; from then on each character keeps its own (an ammo counter on the hunter, none on the
+-- mage). Account-wide (BagsyDB): seenWelcome (Welcome.lua) and debug (/bagsy debug).
 ns.DEFAULTS = {
 	capacityMode = "free",        -- "free" | "usedtotal" | "hidden"
-	layout = "separate",          -- "separate" | "unified"
+	layout = "separate",          -- "separate" (by bag) | "type" (by type) | "unified"
+	unifyStacks = true,            -- several stacks of one item show as one
 	showHeaderNames = true,
 	showHeaderCapacity = true,
 	showBagCapacity = true,
 	animateDrawer = true,
 	animSpeed = 2,                -- 1 slow, 2 normal, 3 fast
 	shoulderSections = true,
+	triggerDock = true,            -- LT: open or close the bag dock
+	triggerTop = true,             -- RT: jump to the settings cog and back
 	markUnneededQuestItems = true, -- quest item badges: gold "collecting", green "enough", red "no longer needed"
 	showQuestProgress = true,      -- "8/15" in a quest item's stack corner
 	showAmmoCounter = true,        -- on-screen ammo counter (characters that use ammo)
-	lockAmmoCounter = false,
-	debug = false,                -- /bagsy debug on: report blocked actions in chat
+	ammoTheme = "slot",            -- the ammo counter's look: "slot" | "plate" | "number"
+	showDock = true,               -- false: no bag dock or tab (the dock key binding still brings it out for a while)
 }
 
 ns.CHAR_DEFAULTS = {
@@ -65,7 +72,7 @@ ns.L = {
 	FAST = "Fast",
 }
 
-ns.db, ns.cdb = nil, nil
+ns.db, ns.cdb, ns.adb = nil, nil, nil -- settings (this character), this character's data, account
 
 local function ApplyDefaults(target, defaults)
 	for k, v in pairs(defaults) do
@@ -149,7 +156,6 @@ end
 --------------------------------------------------------------------------------
 
 local events = CreateFrame("Frame")
-ns.eventFrame = events
 
 events:RegisterEvent("ADDON_LOADED")
 events:RegisterEvent("PLAYER_LOGIN")
@@ -169,11 +175,21 @@ events:SetScript("OnEvent", function(_, event, arg1, ...)
 	if event == "ADDON_LOADED" and arg1 == ADDON then
 		BagsyDB = BagsyDB or {}
 		BagsyCharDB = BagsyCharDB or {}
-		ApplyDefaults(BagsyDB, ns.DEFAULTS)
+		if type(BagsyCharDB.settings) ~= "table" then
+			-- First login with per-character settings: start from the account's.
+			local settings = {}
+			for key in pairs(ns.DEFAULTS) do
+				if BagsyDB[key] ~= nil then
+					settings[key] = BagsyDB[key]
+				end
+			end
+			BagsyCharDB.settings = settings
+		end
+		ApplyDefaults(BagsyCharDB.settings, ns.DEFAULTS)
 		ApplyDefaults(BagsyCharDB, ns.CHAR_DEFAULTS)
-		ns.db, ns.cdb = BagsyDB, BagsyCharDB
+		ns.db, ns.cdb, ns.adb = BagsyCharDB.settings, BagsyCharDB, BagsyDB
 		-- Settings from test builds that no longer exist.
-		ns.db.rememberDrawer, ns.db.drawerOpen, ns.db.alwaysKeyring = nil, nil, nil
+		BagsyDB.rememberDrawer, BagsyDB.drawerOpen, BagsyDB.alwaysKeyring = nil, nil, nil
 		ns.cdb.reagentMode = nil
 		events:UnregisterEvent("ADDON_LOADED")
 	elseif event == "PLAYER_LOGIN" then
@@ -210,7 +226,7 @@ events:SetScript("OnEvent", function(_, event, arg1, ...)
 			ns.debug = ns.debug or {}
 			ns.debug.lastBlocked = event .. ": " .. what
 			ns.debug.lastBlockedStack = stack
-			if ns.db and ns.db.debug then
+			if ns.adb and ns.adb.debug then
 				DEFAULT_CHAT_FRAME:AddMessage(("|cffffd100Bagsy:|r the game blocked |cffff6b6b%s|r (%s). Please report this line and /bagsy debug."):format(what,
 					event == "ADDON_ACTION_FORBIDDEN" and "forbidden" or "blocked"))
 			end
@@ -301,8 +317,8 @@ SlashCmdList.BAGSY = function(msg)
 		return
 	end
 	if msg == "debug on" or msg == "debug off" then
-		ns.db.debug = (msg == "debug on")
-		print("|cffffd100Bagsy:|r debug mode " .. (ns.db.debug and "on" or "off"))
+		ns.adb.debug = (msg == "debug on")
+		print("|cffffd100Bagsy:|r debug mode " .. (ns.adb.debug and "on" or "off"))
 		return
 	end
 	if msg == "debug" then

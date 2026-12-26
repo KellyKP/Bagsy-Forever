@@ -31,6 +31,16 @@ local horizontal = false -- along the window's top (the window is too short for 
 local dockLength = 100   -- the dock's length along the window edge, UI units
 ns.dockWidth = 0
 ns.dockOpen = false -- not remembered: the dock is a quick, transient drawer
+-- "Show the bag dock" off (ns.db.showDock): no dock and no tab. LT, the dock key binding and (with
+-- a mouse) the portrait menu bring it out for a while: once it closes again, the tab fades away
+-- after a moment and the dock is hidden again.
+local peek = false
+local PEEK_LINGER, PEEK_FADE = 1.2, 0.3
+local peekGeneration = 0
+
+local function DockAllowed()
+	return ns.db.showDock or peek
+end
 
 local DURATIONS = { 0.28, 0.18, 0.11 }
 
@@ -360,6 +370,7 @@ ns.SetNavIgnored = SetNavIgnored
 local placed = {}  -- index -> { button = , bag = }
 local keyringButton
 local SafeApplyDockWidth -- below
+local EndPeek -- below
 
 -- Column beside the window, or row along its top. Re-anchors the clip region and swaps the tab's
 -- art; positions inside the strip follow `horizontal` on their own (StripOffset, SetArtRows).
@@ -554,6 +565,7 @@ local function ApplyDockWidth()
 	end
 	strip:SetAlpha(frac ^ 0.5)
 	if tab then
+		tab:SetShown(DockAllowed()) -- Bagsy's own button
 		tab:SetChecked(ns.dockOpen)
 		-- Closed: tucked under the window's border. Open: over the column, where the design has it.
 		-- Sideways: above the row, as far in from its right end (the left end is by the portrait).
@@ -564,8 +576,14 @@ local function ApplyDockWidth()
 		else
 			tab:SetPoint("TOPLEFT", drawer, "TOPLEFT", TAB_X * S - shift, -TAB_Y * S)
 		end
-		-- Above the window border (500) and Blizzard's controller focus glow (505).
-		tab:SetFrameLevel(F:GetFrameLevel() + 510)
+		-- Beside the window: above the window border (500) and Blizzard's controller focus glow
+		-- (505). Along the top: on the dock's own layer, so it tucks behind the title bar the way
+		-- the dock does.
+		if horizontal and artFrame then
+			tab:SetFrameLevel(artFrame:GetFrameLevel() + 1)
+		else
+			tab:SetFrameLevel(F:GetFrameLevel() + 510)
+		end
 	end
 end
 
@@ -626,11 +644,20 @@ end
 
 -- focusFirstBag: once open, move controller focus onto the first docked bag.
 function ns:SetDrawerOpen(open, instant, focusFirstBag)
-	if not drawer then
+	if not drawer or (open and not DockAllowed()) then
 		return
 	end
 	ns.dockOpen = open and true or false
 	focusFirstBagWhenSettled = (open and focusFirstBag) and true or false
+	if peek then
+		peekGeneration = peekGeneration + 1
+		if not open then
+			local generation = peekGeneration
+			C_Timer.After(PEEK_LINGER, function()
+				EndPeek(generation)
+			end)
+		end
+	end
 	local target = open and M.DOCK_W or 0
 
 	if not open and ns.IsGamepadUI() and FocusIsInDrawer() then
@@ -656,14 +683,78 @@ function ns:ResetDock()
 		return
 	end
 	anim:Hide()
+	peek = false
 	ns.dockOpen = false
 	ns.dockWidth = 0
 	SafeApplyDockWidth()
 end
 
+-- A temporary dock that has closed: fade its tab out, then hide it again. Bagsy's own frames only.
+function EndPeek(generation)
+	if generation ~= peekGeneration or not peek or ns.dockOpen or not tab then
+		return
+	end
+	local elapsed = 0
+	local fader = tab.fader or CreateFrame("Frame", nil, tab)
+	tab.fader = fader
+	fader:SetScript("OnUpdate", function(self, dt)
+		if generation ~= peekGeneration or ns.dockOpen then
+			tab:SetAlpha(1) -- opened again meanwhile
+			self:SetScript("OnUpdate", nil)
+			return
+		end
+		elapsed = elapsed + dt
+		tab:SetAlpha(math.max(0, 1 - elapsed / PEEK_FADE))
+		if elapsed >= PEEK_FADE then
+			self:SetScript("OnUpdate", nil)
+			peek = false
+			local onTab = SmartNavigation and SmartNavigation.GetCurrentButton and SmartNavigation:GetCurrentButton() == tab
+			SafeApplyDockWidth() -- hides the tab
+			tab:SetAlpha(1)
+			if onTab then
+				ns:FocusButton(ns.firstItemByBag[ns.sectionOrder[1]])
+			end
+			ns:RefreshNavigation()
+		end
+	end)
+end
+
+-- With the dock hidden: bring it (and its tab) out for a while, and open it.
+function ns:PeekDock()
+	if not drawer then
+		return
+	end
+	peekGeneration = peekGeneration + 1
+	if tab then
+		tab:SetAlpha(1)
+	end
+	peek = true
+	SafeApplyDockWidth() -- shows the tab
+	ns:RefreshNavigation()
+	ns:SetDrawerOpen(true, false, true)
+end
+
+function ns.DockHidden()
+	return not DockAllowed()
+end
+
 function ns:ToggleDrawer()
+	if not DockAllowed() then
+		ns:PeekDock()
+		return
+	end
 	ns:SetDrawerOpen(not ns.dockOpen)
 end
+
+ns:On("SettingsChanged", function(key)
+	if key == "showDock" and drawer then
+		if not DockAllowed() then
+			ns:SetDrawerOpen(false, true)
+		end
+		SafeApplyDockWidth()
+		ns:RefreshNavigation()
+	end
+end)
 
 --------------------------------------------------------------------------------
 -- Construction
@@ -720,7 +811,6 @@ function ns:CreateDrawer()
 	drawer:SetSize(0.01, 100)
 	drawer:SetClipsChildren(true)
 	drawer:SetFrameLevel(math.max(F:GetFrameLevel() - 1, 0))
-	ns.drawer = drawer
 
 	-- The column, pinned to the clip's left edge so it slides out from under the window.
 	strip = CreateFrame("Frame", nil, drawer)

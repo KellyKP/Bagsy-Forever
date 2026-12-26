@@ -20,6 +20,7 @@ local F
 ns.focused = false
 local highlightedBag = nil
 local lastBag = nil
+local lastCategory = nil -- By type: the category the cursor was last in
 
 local function CanUseSmartNav()
 	return SmartNavigation ~= nil and ns.IsGamepadUI()
@@ -74,6 +75,28 @@ local function RedirectToSection(bag, shoulder)
 	local order = ns.sectionOrder
 	local count = #order
 	if count == 0 then
+		return
+	end
+
+	-- By type: sections are categories. Step to the next (or previous) one that has slots showing.
+	if ns.db.layout == "type" then
+		local direction = shoulder or 1
+		local index = tIndexOf(order, lastCategory) or ((direction > 0) and 0 or (count + 1))
+		for _ = 1, count do
+			index = index + direction
+			if index > count then
+				index = 1
+			elseif index < 1 then
+				index = count
+			end
+			local target = FirstSlot(order[index])
+			if target then
+				SmartNavigation:SetTargetButtonForFrame(F, target)
+				ClearSectionHighlight()
+				lastCategory = order[index]
+				return
+			end
+		end
 		return
 	end
 
@@ -184,19 +207,23 @@ function ns:InitNavigation()
 	local Y_KEY = GAMEPAD_FACE_TOP or "PAD4"
 	local aWasDown, aArmed = false, false
 	local function CheckAPress(current)
-		local header = current ~= nil and ns.HeaderBag(current) ~= nil
+		local category = current ~= nil and ns.HeaderCategory(current)
+		local header = current ~= nil and (ns.HeaderBag(current) ~= nil or category ~= nil)
 		local aDown = (IsKeyDown(A_KEY) or (header and IsKeyDown(Y_KEY))) and true or false
 		local own = current ~= nil and (current == ns.settingsButton or current == ns.dockTab or header)
 		if not own or not aDown then
 			aArmed = own -- armed once A is up while on the button
 		elseif aArmed and not aWasDown then
 			aArmed = false
-			if header then
+			if category then
+				PlaySound(SOUNDKIT.U_CHAT_SCROLL_BUTTON)
+				ns:ToggleCategory(category) -- a category folds away; it has no bag menu
+			elseif header then
 				PlaySound(SOUNDKIT.IG_MAINMENU_OPTION)
 				ns:ShowBagOptions(ns.HeaderBag(current), current)
 			elseif current == ns.settingsButton then
 				PlaySound(SOUNDKIT.IG_MAINMENU_OPTION)
-				ns:OpenPanel()
+				ns:ShowQuickMenu(current)
 			else
 				PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB)
 				ns:SetDrawerOpen(not ns.dockOpen, false, true) -- opening moves focus to the first bag
@@ -204,11 +231,13 @@ function ns:InitNavigation()
 		end
 		aWasDown = aDown
 	end
+	local ltWasDown, rtWasDown, rtReturn = false, false, nil
 	local function Watch()
 		local now = GetTime()
 		if not lastSeen or now - lastSeen > 0.25 then
 			-- The window was just (re)opened: fresh state, dock closed, directional navigation.
 			lastCurrent, lastBag, highlightedBag = nil, nil, nil
+			rtReturn = nil
 			ns:ResetDock()        -- Drawer.lua
 			ns:OnWindowShown()    -- returns early without the gamepad UI
 		end
@@ -222,10 +251,44 @@ function ns:InitNavigation()
 			aArmed = false -- a new button must see A released first
 		end
 		CheckAPress(current)
+		-- LT: open or close the bag dock (Blizzard leaves the triggers free in the bag window);
+		-- opening puts the cursor on the first docked bag. With the dock switched off, it brings
+		-- it out for a while (Drawer.lua).
+		local lt = IsKeyDown("PADLTRIGGER") and true or false
+		if lt and not ltWasDown and ns.db.triggerDock then
+			PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB)
+			if ns.DockHidden() then
+				ns:PeekDock()
+			else
+				ns:SetDrawerOpen(not ns.dockOpen, false, true)
+			end
+		end
+		ltWasDown = lt
+		-- RT: jump to the settings cog in the title bar; RT again goes back to where you were.
+		local rt = IsKeyDown("PADRTRIGGER") and true or false
+		if rt and not rtWasDown and ns.db.triggerTop and ns.settingsButton then
+			PlaySound(SOUNDKIT.U_CHAT_SCROLL_BUTTON)
+			if current == ns.settingsButton then
+				if rtReturn and rtReturn ~= ns.settingsButton and rtReturn:IsVisible() then
+					ns:FocusButton(rtReturn)
+				end
+				rtReturn = nil
+			else
+				rtReturn = current
+				ns:FocusButton(ns.settingsButton)
+			end
+		end
+		rtWasDown = rt
 		if current == lastCurrent then
 			return
 		end
 		lastCurrent = current
+		-- A stack tucked under a unified slot (Sections.lua): move on to the slot itself.
+		local under = ns.TuckedUnder(current)
+		if under then
+			ns:FocusButton(under)
+			return
+		end
 		ns:SetKeyringGlow(ns.IsDockKeyring(current)) -- the keyring button sits under its plate
 		if not current then
 			return
@@ -233,6 +296,17 @@ function ns:InitNavigation()
 
 		-- Bagsy's own buttons act on A (CheckAPress), never on arrival.
 		if current == ns.dockTab or current == ns.settingsButton then
+			return
+		end
+
+		-- A category header (By type): remember it for LB / RB, close the dock.
+		local headerCategory = ns.HeaderCategory(current)
+		if headerCategory then
+			ClearSectionHighlight()
+			lastCategory = headerCategory
+			if ns.dockOpen then
+				ns:SetDrawerOpen(false)
+			end
 			return
 		end
 
@@ -271,7 +345,9 @@ function ns:InitNavigation()
 			return
 		end
 
-		-- An item: remember its bag, drop a stale highlight, and let the transient dock slide shut.
+		-- An item: remember its bag (and category), drop a stale highlight, and let the transient
+		-- dock slide shut.
+		lastCategory = ns.buttonCategory[current] or lastCategory
 		if current.GetBagID then
 			local ok, bag = pcall(current.GetBagID, current)
 			if ok then
