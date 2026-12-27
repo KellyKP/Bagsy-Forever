@@ -215,7 +215,10 @@ function ns:InitNavigation()
 			aArmed = own -- armed once A is up while on the button
 		elseif aArmed and not aWasDown then
 			aArmed = false
-			if category then
+			if category and IsKeyDown(Y_KEY) and ns.BankOpen and ns.BankOpen() then
+				PlaySound(SOUNDKIT.IG_MAINMENU_OPTION)
+				ns:ShowCategoryMenu(category, current) -- Fold, Deposit this category (Bank.lua)
+			elseif category then
 				PlaySound(SOUNDKIT.U_CHAT_SCROLL_BUTTON)
 				ns:ToggleCategory(category) -- a category folds away; it has no bag menu
 			elseif header then
@@ -232,6 +235,54 @@ function ns:InitNavigation()
 		aWasDown = aDown
 	end
 	local ltWasDown, rtWasDown, rtReturn = false, false, nil
+	-- X at the bank (Bank.lua). On a bag item the game's own X deposits the stack (it right-clicks);
+	-- Bagsy adds the rest: X on bank items, headers and the bank's bag slots, and holds (HOLD
+	-- seconds) for all of it. The target is taken when X goes down.
+	local X_KEY = GAMEPAD_FACE_LEFT or "PAD3"
+	local HOLD = 0.5
+	-- The game's X on a bag item fires as X goes down, often before Bagsy looks, and empties the
+	-- slot; so what is under the cursor is remembered every frame, and X uses the last frame's.
+	local xWasDown, xTarget, xStart, xHeld = false, nil, 0, false
+	local seen = { button = nil } -- the cursor's button and what BankTarget said for it, last frame
+	local function CheckX(current)
+		local down = IsKeyDown(X_KEY) and true or false
+		if down and not xWasDown then
+			xTarget = nil
+			if ns.db.bankTrigger and ns.BankTarget then
+				local t = { ns.BankTarget(current) }
+				if not t[1] and seen.button == current then
+					t = seen.target -- emptied by the game's X this very frame
+				end
+				if t and t[1] then
+					xTarget, xStart, xHeld = { button = current, target = t }, GetTime(), false
+				end
+			end
+		elseif xTarget then
+			if down and not xHeld and GetTime() - xStart >= HOLD then
+				xHeld = true
+				PlaySound(SOUNDKIT.IG_BACKPACK_COIN_SELECT or SOUNDKIT.U_CHAT_SCROLL_BUTTON)
+				ns:BankAction(xTarget.button, true, xTarget.target)
+			elseif not down then
+				if not xHeld and ns.BankTapIsOurs(xTarget.target[1]) then
+					PlaySound(SOUNDKIT.IG_BACKPACK_COIN_SELECT or SOUNDKIT.U_CHAT_SCROLL_BUTTON)
+					ns:BankAction(xTarget.button, false, xTarget.target)
+				end
+				xTarget = nil
+			end
+		end
+		xWasDown = down
+		if not down then
+			seen.button = current
+			seen.target = ns.BankTarget and current and { ns.BankTarget(current) } or nil
+		end
+	end
+	-- The triggers are Bagsy's only while the bags are the one window open: with another (the
+	-- bank, the character sheet) the game uses them to switch between windows.
+	local function TriggersFree()
+		local manager = GamepadMode and GamepadMode.FrameControlsManager
+		local count = manager and manager.GetShownFrameCount and manager:GetShownFrameCount()
+		return not count or count <= 1
+	end
 	local function Watch()
 		local now = GetTime()
 		if not lastSeen or now - lastSeen > 0.25 then
@@ -254,8 +305,10 @@ function ns:InitNavigation()
 		-- LT: open or close the bag dock (Blizzard leaves the triggers free in the bag window);
 		-- opening puts the cursor on the first docked bag. With the dock switched off, it brings
 		-- it out for a while (Drawer.lua).
+		CheckX(current)
 		local lt = IsKeyDown("PADLTRIGGER") and true or false
-		if lt and not ltWasDown and ns.db.triggerDock then
+		local triggersFree = TriggersFree()
+		if lt and not ltWasDown and ns.db.triggerDock and triggersFree then
 			PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB)
 			if ns.DockHidden() then
 				ns:PeekDock()
@@ -264,9 +317,11 @@ function ns:InitNavigation()
 			end
 		end
 		ltWasDown = lt
-		-- RT: jump to the settings cog in the title bar; RT again goes back to where you were.
+		-- RT: with the bank open and the cursor on an item, a bag header or a category header,
+		-- send it to the other side (Bank.lua). Otherwise jump to the settings cog in the title
+		-- bar; RT again goes back to where you were.
 		local rt = IsKeyDown("PADRTRIGGER") and true or false
-		if rt and not rtWasDown and ns.db.triggerTop and ns.settingsButton then
+		if rt and not rtWasDown and ns.db.triggerTop and ns.settingsButton and triggersFree then
 			PlaySound(SOUNDKIT.U_CHAT_SCROLL_BUTTON)
 			if current == ns.settingsButton then
 				if rtReturn and rtReturn ~= ns.settingsButton and rtReturn:IsVisible() then
@@ -290,6 +345,8 @@ function ns:InitNavigation()
 			return
 		end
 		ns:SetKeyringGlow(ns.IsDockKeyring(current)) -- the keyring button sits under its plate
+		-- A bag's items glow only while the cursor is on its header or docked bag (set again below).
+		ClearSectionHighlight()
 		if not current then
 			return
 		end
@@ -345,16 +402,17 @@ function ns:InitNavigation()
 			return
 		end
 
-		-- An item: remember its bag (and category), drop a stale highlight, and let the transient
-		-- dock slide shut.
+		-- Headers' cursor spot follows the item's column (Sections.lua).
+		local col = ns.ButtonColumn(current) -- nil off the grid (the bank's items): leave them be
+		if col then
+			ns.AlignHeadersToColumn(col)
+		end
+		-- An item: remember its bag (and category), and let the transient dock slide shut.
 		lastCategory = ns.buttonCategory[current] or lastCategory
 		if current.GetBagID then
 			local ok, bag = pcall(current.GetBagID, current)
 			if ok then
 				lastBag = bag
-				if highlightedBag ~= nil and bag ~= highlightedBag then
-					ClearSectionHighlight()
-				end
 			end
 			if ns.dockOpen then
 				ns:SetDrawerOpen(false)
@@ -370,7 +428,7 @@ function ns:InitNavigation()
 			ns.debug.lastError = "watcher: " .. tostring(err)
 			if not reported then
 				reported = true
-				DEFAULT_CHAT_FRAME:AddMessage("|cffffd100Bagsy:|r controller watcher error: " .. tostring(err))
+				ns.Print("controller watcher error: " .. tostring(err))
 			end
 		end
 	end)

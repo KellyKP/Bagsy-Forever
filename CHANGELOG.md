@@ -1,5 +1,77 @@
 # Changelog
 
+## 1.3.0
+
+### New
+
+- **The bank with a controller:** X, the game's own "send it over" button, now moves items both
+  ways. On an item, X sends that stack to the other side; hold X for every stack of it. On one of
+  your bag headers, X deposits the bag's contents (hold: the bag itself into a free bank bag
+  slot); on one of the bank's bag slots it takes the contents out (hold: the bag itself, into an
+  empty bag slot of yours); on a By type header it deposits the whole category. Y on a By type
+  header opens a menu to fold it or deposit it, bag options get "Deposit this bag", and the cog
+  menu gets "Take quest items from the bank" and "Deposit all Trade Goods". Bagsy says what it
+  moved and stops when there's no room. Switch it off on the Controller tab.
+- **Bank items get Bagsy's marks:** quest badges and progress ("2/5") and padlocks, as in your bags.
+- **Clean up the bank without asking** (Controller tab): the bank's Clean Up asks first in a window
+  a controller can't reach; this turns that question off (the game's own "Don't show again").
+- **Find arrows / Find bullets:** a button on a quiver's or ammo pouch's options, or a click on
+  the ammo counter, finds the nearest vendor of your faction selling your ammo. Bagsy pins them
+  on the map, the arrow shows on screen and minimap, and chat says where and how far. It knows
+  the ammo vendors from the start and learns more as you open vendors. You can also bind it to a
+  key or controller button.
+- **Low ammo warning:** one message, mid-screen and in chat, when your ammo drops below 100, 200
+  or 500 (200 by default; or Off). The counter's yellow and red follow the same amount.
+- **Reagent counters:** one bar for your class's reagents, in the ammo counter's look: Mage
+  Teleportation and Portal runes, Arcane Powder and Light Feathers; Priest candles and Light
+  Feathers; Rogue Flash and Blinding Powder; Shaman Ankhs; Druid Rebirth seeds and Wild Berries /
+  Thornroot; Paladin Symbols of Divinity and Kings; Warlock Soul Shards, Infernal Stones and
+  Demonic Figurines. A counter appears once you know a spell that needs it, and follows your
+  highest rank. Red at none, yellow when low, with a warning when one runs low. Switch each one
+  off on the Reagents tab.
+- **Restock reagents** (Vendors tab, off by default): at a vendor that sells them, Bagsy buys the
+  reagents you use back up to a set amount, only for gold and never more than you can afford, and
+  says in chat what it bought and what it cost.
+- **Sell junk and repair** at vendors, both off by default (Vendors tab). Opening a vendor sells
+  your grey items, then repairs everything, and says what it made and spent. The cog menu has
+  "Sell junk" and "Repair all" while a vendor is open, whatever the settings.
+- **Keep junk worth more at auction** (on by default): before selling a grey, Bagsy asks your
+  auction addon what it's worth and keeps it when it fetches enough more at auction, after the
+  auction house's cut: by any amount, or at least 25%, 50% (the default), 100% or 200% more. The
+  new **Compatibility** tab has a switch for each auction addon it finds:
+  BootyBayBroker, Auctionator, TradeSkillMaster and Auctioneer. Items you lock in BootyBayBroker
+  are never sold.
+- **Items on your other characters:** item tooltips list who else on this realm has the item,
+  under "Your characters", with their race icon and class colour and how many in their bags and
+  bank, plus "Your bank" and a total. Each character counts once they've logged in with Bagsy.
+  Switch it off on the General tab.
+- **Inventory map** (General tab, off by default): little bubbles on screen for every bag space,
+  a block per bag in the style of FFXIV's inventory grid, each in its item's quality colour, with
+  how many spaces are free and your gold. Hover the gold for the gold on all your characters.
+- **Bags nearly full warning** (General tab, off by default): one message when your free space
+  drops to 2, 5 or 10, and one when your bags are full. Quivers and profession bags don't count.
+- **Edit Mode:** the inventory map, the ammo counter and the reagent bar show up in the game's
+  Edit Mode. Drag them to move them, and click them to show or hide them, scale them (50% to
+  200%) and set them up: the counters' look, and the map's bag icons, spaces free, gold, dot size
+  and text size. Positions are kept per Edit Mode layout. Shift-drag still works too.
+
+### Changed
+
+- Unified stacks no longer say they can't be moved in their tooltip. Instead, picking one up
+  shows an alert where the game shows its own errors.
+- With a controller, LT (dock) and RT (settings cog) are Bagsy's only while the bags are the one
+  window open. With another window open they switch windows, as the game intends.
+- The Ammo tab is named for what your character uses: **Ammo**, **Reagents**, or **Ammo &
+  Reagents**.
+- Settings pages scroll, with the mouse wheel or as the D-pad moves down them.
+
+### Fixed
+
+- With a controller, up / down reaches a section header from any column, not just the first.
+- A bag's items glow only while the cursor is on its header or its docked bag, and stop glowing
+  once you move away.
+- In settings, a long description no longer runs into the next setting.
+
 ## 1.2.0
 
 ### New

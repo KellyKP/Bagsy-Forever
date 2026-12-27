@@ -18,6 +18,24 @@ L.TAB_GENERAL = "General"
 L.TAB_QUEST = "Quest Items"
 L.TAB_DOCK = "Bag Dock"
 L.TAB_AMMO = "Ammo"
+L.TAB_REAGENTS = "Reagents"
+L.TAB_AMMO_REAGENTS = "Ammo & Reagents"
+L.TAB_VENDOR = "Vendors"
+L.SELL_LABEL = "Sell junk at vendors"
+L.SELL_DESC = "Opening a vendor sells your grey items. The cog menu's Sell junk does it by hand."
+L.KEEP_AUCTION_LABEL = "Keep junk worth more at auction"
+L.KEEP_AUCTION_DESC = "Before selling, asks your auction addons (Compatibility tab); keeps what sells for more there."
+L.AUCTION_MARGIN_LABEL = "How much more at auction"
+L.AUCTION_MARGIN_DESC = "Keep a grey only when it fetches at least this much more at auction (after the auction house's 5% cut) than the vendor pays."
+L.AUCTION_MARGIN_ANY = "Any"
+L.TAB_COMPAT = "Compatibility"
+L.COMPAT_INTRO = "Auction addons Bagsy found. Their prices decide which junk to keep at vendors (Vendors tab)."
+L.PRICE_SOURCE_LABEL = "Use %s prices"
+L.PRICE_SOURCE_DESC = "Installed. Its auction value counts when deciding what to keep."
+L.PRICE_SOURCE_BBB_DESC = "Installed. Items you lock in BootyBayBroker are never sold, even with this off."
+L.PRICE_NONE = "No auction addon found (BootyBayBroker, Auctionator, TradeSkillMaster or Auctioneer). Without one, every grey sells."
+L.REPAIR_LABEL = "Repair at vendors"
+L.REPAIR_DESC = "Opening a vendor that repairs fixes all your gear, after selling junk."
 L.TAB_CONTROLLER = "Controller"
 L.TAB_BAGS = "Bags"
 L.LAYOUT_LABEL = "Inventory layout"
@@ -35,6 +53,8 @@ L.Q_READY = "Ready to turn in"
 L.Q_UNNEEDED = "No longer needed"
 L.BADGES_LABEL = "Quest item badges"
 L.BADGES_DESC = "Gold, green and red marks with tooltip notes, also on items a quest asks you to collect."
+L.ALTS_LABEL = "Items on other characters"
+L.ALTS_DESC = "Item tooltips list who else has it, and what's in your bank. Each character counts once logged in."
 L.PROGRESS_LABEL = "Quest progress on items"
 L.PROGRESS_DESC = "\"3/8\" in place of the stack number."
 L.UNIFY_LABEL = "Unify stacks"
@@ -50,9 +70,23 @@ L.ANIM_LABEL = "Animate the dock"
 L.ANIM_DESC = "Slide in and out instead of appearing."
 L.SPEED_LABEL = "Animation speed"
 L.SPEED_DESC = "How fast the dock slides."
-L.AMMO_PREVIEW = "Preview. Turns yellow below 200 and red below 50. Shift-drag it anywhere on screen with the mouse."
+L.AMMO_PREVIEW = "Preview. Turns yellow below the warning amount and red near empty. Click it to find a vendor; Shift-drag it anywhere on screen."
+L.AMMO_WARN_LABEL = "Warn below"
+L.AMMO_WARN_DESC = "One message when your ammo drops below this."
+L.AMMO_WARN_OFF = "Off"
+L.INVMAP_LABEL = "Inventory map"
+L.INVMAP_DESC = "Little dots on screen for every bag space, in each item's quality colour, and your gold (hover it for every character's). Move it, resize it and pick its parts in Edit Mode."
+L.BAGSFULL_LABEL = "Warn when bags are nearly full"
+L.BAGSFULL_DESC = "One message when your free bag space drops to this, and one when your bags are full. Special bags like quivers don't count."
 L.AMMO_SHOW_LABEL = "Show the ammo counter"
-L.AMMO_SHOW_DESC = "Only on characters whose ranged weapon uses ammo."
+L.AMMO_SHOW_DESC = "Only on characters whose ranged weapon uses ammo. Move and resize it in Edit Mode."
+L.REAGENTS_SHOW_LABEL = "Show the reagent counters"
+L.REAGENTS_SHOW_DESC = "One bar for your class's reagents, in the ammo counter's look. Each counter appears once you know a spell that needs it. Move and resize the bar in Edit Mode."
+L.REAGENT_FOR = "Used for %s."
+L.REAGENTS_WARN_LABEL = "Warn when a reagent runs low"
+L.REAGENTS_WARN_DESC = "One message when you're down to the last few, and one when you run out."
+L.REAGENTS_RESTOCK_LABEL = "Restock reagents"
+L.REAGENTS_RESTOCK_DESC = "At a vendor that sells them, buy the reagents you use back up to a set amount (10 runes, 5 Ankhs, 20 candles and so on). Says in chat what it bought and what it cost."
 L.AMMO_THEME_LABEL = "Look"
 L.AMMO_THEME_DESC = "An item slot, an icon on a plate, or a big number."
 L.AMMO_THEME_SLOT = "Slot"
@@ -65,6 +99,10 @@ L.LT_LABEL = "LT opens the bag dock"
 L.LT_DESC = "Press LT to open or close the dock, with the cursor on its first bag."
 L.RT_LABEL = "RT jumps to settings"
 L.RT_DESC = "Press RT to put the cursor on the settings cog. Press it again to go back."
+L.BANK_SORT_LABEL = "Clean up the bank without asking"
+L.BANK_SORT_DESC = "The bank's Clean Up asks first in a window a controller can't reach. On: it sorts straight away."
+L.RT_BANK_LABEL = "X moves items at the bank"
+L.RT_BANK_DESC = "X sends an item across, from the bank too; hold for every stack. On a header or a bank bag slot: its contents (hold: the bag)."
 L.HINT_A = "Tab or cog: open it"
 L.HINT_Y = "Header: bag options"
 L.HINT_X = "Docked bag: collapse"
@@ -102,6 +140,7 @@ local PAGE_PAD = 26
 
 local panel
 local pages, tabButtons, refreshers, bagRows = {}, {}, {}, {}
+local pageContents = {} -- each page's scrolled content (NewPage), sized by FinishPages
 local current = "general"
 
 --------------------------------------------------------------------------------
@@ -161,7 +200,8 @@ end
 --------------------------------------------------------------------------------
 
 -- On/off switch bound to ns.db[key].
-local function Switch(parent, key)
+-- get / set: optional, for a switch on something other than ns.db[key] (a game setting).
+local function Switch(parent, key, get, set)
 	local b = CreateFrame("Button", nil, parent)
 	b:SetSize(48, 24)
 	b.track = Solid(b, "BACKGROUND", C.off)
@@ -170,7 +210,12 @@ local function Switch(parent, key)
 	b.knob = Solid(b, "ARTWORK", C.knobOff)
 	b.knob:SetSize(18, 18)
 	table.insert(refreshers, function()
-		local on = ns.db[key] and true or false
+		local on
+		if get then
+			on = get() and true or false
+		else
+			on = ns.db[key] and true or false
+		end
 		b.track:SetColorTexture(unpack(on and C.brass or C.off))
 		b.knob:SetColorTexture(unpack(on and C.dark or C.knobOff))
 		b.knob:ClearAllPoints()
@@ -182,7 +227,11 @@ local function Switch(parent, key)
 	end)
 	b:SetScript("OnClick", function()
 		PlaySound(SOUNDKIT.U_CHAT_SCROLL_BUTTON)
-		ns.db[key] = not ns.db[key]
+		if set then
+			set(not get())
+		else
+			ns.db[key] = not ns.db[key]
+		end
 		Changed(key)
 	end)
 	return b
@@ -244,40 +293,119 @@ end
 -- Pages
 --------------------------------------------------------------------------------
 
+-- A page: its heading stays put; everything under it scrolls (mouse wheel, or the D-pad: the
+-- game's controller navigation scrolls a ScrollFrame to keep the selected control in view).
+-- Builders lay out on `page` (the scroll child) as before; FinishPage sizes it.
+local SCROLL_W = 14 -- room for the scroll bar on the right
+local PAGE_W = W - RAIL_W - 2 * PAGE_PAD - SCROLL_W -- the scrolled content's width
+local SCROLL_TOP = 36
+
+local function UpdateScrollBar(scroll)
+	local range = scroll:GetVerticalScrollRange() or 0
+	local bar = scroll.bar
+	bar:SetShown(range > 1)
+	if range <= 1 then
+		return
+	end
+	local h = scroll:GetHeight()
+	local thumbH = math.max(24, h * h / (h + range))
+	bar.thumb:SetHeight(thumbH)
+	bar.thumb:ClearAllPoints()
+	bar.thumb:SetPoint("TOP", bar, "TOP", 0, -(h - thumbH) * (scroll:GetVerticalScroll() / range))
+end
+
 local function NewPage(id, title)
-	local page = CreateFrame("Frame", nil, panel)
-	page:SetPoint("TOPLEFT", panel, "TOPLEFT", RAIL_W + PAGE_PAD, -(TITLE_H + 20))
-	page:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -PAGE_PAD, FOOT_H + 12)
-	page:Hide()
-	local heading = Text(page, "GameFontNormalLarge", C.gold, 20)
+	local holder = CreateFrame("Frame", nil, panel)
+	holder:SetPoint("TOPLEFT", panel, "TOPLEFT", RAIL_W + PAGE_PAD, -(TITLE_H + 20))
+	holder:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -PAGE_PAD, FOOT_H + 12)
+	holder:Hide()
+	local heading = Text(holder, "GameFontNormalLarge", C.gold, 20)
 	heading:SetPoint("TOPLEFT")
 	heading:SetText(title)
-	local line = page:CreateTexture(nil, "ARTWORK")
+	local line = holder:CreateTexture(nil, "ARTWORK")
 	line:SetColorTexture(1, 1, 1, 1)
 	line:SetHeight(1)
 	line:SetPoint("TOPLEFT", heading, "BOTTOMLEFT", 0, -9)
-	line:SetPoint("RIGHT", page, "RIGHT")
+	line:SetPoint("RIGHT", holder, "RIGHT")
 	line:SetGradient("HORIZONTAL", CreateColor(C.brass[1], C.brass[2], C.brass[3], 1),
 		CreateColor(C.brass[1], C.brass[2], C.brass[3], 0))
-	page.y = 44
-	pages[id] = page
+
+	local scroll = CreateFrame("ScrollFrame", nil, holder)
+	scroll:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -SCROLL_TOP)
+	scroll:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", 0, 0)
+	local page = CreateFrame("Frame", nil, scroll)
+	page:SetSize(PAGE_W, 1)
+	scroll:SetScrollChild(page)
+
+	local bar = CreateFrame("Frame", nil, holder)
+	bar:SetPoint("TOPRIGHT", scroll, "TOPRIGHT", -2, 0)
+	bar:SetPoint("BOTTOMRIGHT", scroll, "BOTTOMRIGHT", -2, 0)
+	bar:SetWidth(4)
+	Solid(bar, "BACKGROUND", C.line):SetAllPoints()
+	bar.thumb = bar:CreateTexture(nil, "ARTWORK")
+	bar.thumb:SetColorTexture(C.brass[1], C.brass[2], C.brass[3], 1)
+	bar.thumb:SetWidth(4)
+	bar:Hide()
+	scroll.bar = bar
+
+	scroll:EnableMouseWheel(true)
+	scroll:SetScript("OnMouseWheel", function(self, delta)
+		local range = self:GetVerticalScrollRange() or 0
+		self:SetVerticalScroll(math.max(0, math.min(range, self:GetVerticalScroll() - delta * 40)))
+	end)
+	scroll:SetScript("OnVerticalScroll", UpdateScrollBar)
+	scroll:SetScript("OnScrollRangeChanged", UpdateScrollBar)
+	scroll:SetScript("OnSizeChanged", UpdateScrollBar)
+	holder:SetScript("OnShow", function()
+		scroll:SetVerticalScroll(0)
+		UpdateScrollBar(scroll)
+	end)
+
+	page.y = 44 - SCROLL_TOP
+	page.scroll = scroll
+	pages[id] = holder
+	page.holder = holder
+	pageContents[#pageContents + 1] = page
 	return page
 end
 
--- A label and description on the left, a control on the right.
+-- After building: each page's content is as tall as what was laid out on it (plus room for a
+-- trailing button placed at page.y).
+local function FinishPages()
+	for _, page in ipairs(pageContents) do
+		page:SetHeight(page.y + 44)
+		UpdateScrollBar(page.scroll)
+	end
+end
+
+-- A description's height: measured, or worked out from its width when the page hasn't been
+-- shown yet (a hidden page can report one line for a wrapped string).
+local function DescHeight(d, width)
+	local _, size = d:GetFont()
+	local lineH = (size or 13) + 2
+	local lines = math.ceil(((d:GetUnboundedStringWidth() or 0) * 1.08) / math.max(width, 1))
+	return math.max(d:GetStringHeight() or 0, lines * lineH)
+end
+local ROW_H = 52 -- a row with up to two lines of description
+
+-- A setting: label, description under it, control on the right. A description that wraps past
+-- two lines makes its row taller, so it never runs into the next.
 local function Row(page, label, desc, control)
 	local l = Text(page, "GameFontHighlight", C.text, 15)
 	l:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -page.y)
 	l:SetText(label)
 	local d = Text(page, "GameFontHighlightSmall", C.muted, 13)
 	d:SetPoint("TOPLEFT", l, "BOTTOMLEFT", 0, -3)
-	d:SetPoint("RIGHT", page, "RIGHT", -((control and control:GetWidth() or 0) + 16), 0)
+	local width = PAGE_W - ((control and control:GetWidth() or 0) + 16)
+	d:SetWidth(width)
 	d:SetText(desc)
 	if control then
 		control:ClearAllPoints()
 		control:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, -(page.y + 18 - control:GetHeight() / 2))
 	end
-	page.y = page.y + 52
+	local _, size = d:GetFont()
+	local twoLines = 2 * (size or 13) + 4
+	page.y = page.y + ROW_H + math.max(0, math.ceil(DescHeight(d, width) - twoLines))
 end
 
 -- A framed inset box across the page, `height` tall.
@@ -301,6 +429,10 @@ local function BuildGeneral()
 		Segmented(page, "capacityMode", { { "free", L.FREE_SHORT }, { "usedtotal", L.USED_TOTAL_LABEL }, { "hidden", HIDE or "Hidden" } }))
 	Row(page, L.NAMES_LABEL, L.NAMES_DESC, Switch(page, "showHeaderNames"))
 	Row(page, L.CAPS_LABEL, L.CAPS_DESC, Switch(page, "showHeaderCapacity"))
+	Row(page, L.INVMAP_LABEL, L.INVMAP_DESC, Switch(page, "showInvMap"))
+	Row(page, L.BAGSFULL_LABEL, L.BAGSFULL_DESC, Segmented(page, "bagsFullWarn",
+		{ { 0, L.AMMO_WARN_OFF }, { 2, "2" }, { 5, "5" }, { 10, "10" } }))
+	Row(page, L.ALTS_LABEL, L.ALTS_DESC, Switch(page, "showAltCounts"))
 	local again = GoldButton(page, L.SHOW_WELCOME, function()
 		panel:Hide()
 		ns:ShowWelcome()
@@ -362,8 +494,7 @@ local function BuildDock()
 		Segmented(page, "animSpeed", { { 1, L.SLOW }, { 2, L.NORMAL }, { 3, L.FAST } }))
 end
 
-local function BuildAmmo()
-	local page = NewPage("ammo", L.TAB_AMMO)
+local function BuildAmmoRows(page)
 	local box = Inset(page, 70)
 	local badge = ns.CreateAmmoBadge(box)
 	badge:SetPoint("LEFT", box, "LEFT", 22, 0)
@@ -379,7 +510,54 @@ local function BuildAmmo()
 	Row(page, L.AMMO_SHOW_LABEL, L.AMMO_SHOW_DESC, Switch(page, "showAmmoCounter"))
 	Row(page, L.AMMO_THEME_LABEL, L.AMMO_THEME_DESC, Segmented(page, "ammoTheme",
 		{ { "slot", L.AMMO_THEME_SLOT }, { "plate", L.AMMO_THEME_PLATE }, { "number", L.AMMO_THEME_NUMBER } }))
+	Row(page, L.AMMO_WARN_LABEL, L.AMMO_WARN_DESC, Segmented(page, "ammoWarn",
+		{ { 0, L.AMMO_WARN_OFF }, { 100, "100" }, { 200, "200" }, { 500, "500" } }))
+end
 
+-- Reagents: only for classes that use them (Reagents.lua), one switch per counter.
+local function BuildReagentRows(page)
+	local reagents = ns.ClassReagents and ns.ClassReagents()
+	if not reagents then
+		return
+	end
+	Row(page, L.REAGENTS_SHOW_LABEL, L.REAGENTS_SHOW_DESC, Switch(page, "showReagents"))
+	for _, r in ipairs(reagents) do
+		local item = r.item or r.ranks[#r.ranks][2]
+		local name = r.ranks and r.name or ns.ReagentName(item, r.name)
+		Row(page, name, L.REAGENT_FOR:format(r.use), Switch(page, "reagentOff", function()
+			return ns.ReagentEnabled(r.key)
+		end, function(on)
+			ns.SetReagentEnabled(r.key, on)
+		end))
+	end
+	Row(page, L.REAGENTS_WARN_LABEL, L.REAGENTS_WARN_DESC, Switch(page, "reagentWarn"))
+end
+
+-- The Ammo / Reagents tab follows the character: "Ammo" (Hunter, Warrior, or anyone carrying an
+-- ammo weapon or ammo: Ammo.lua), "Reagents" (a class with reagents and no ammo), "Ammo &
+-- Reagents" (both, like a Rogue), or no tab at all. Settled when the settings are first opened.
+local function AmmoTab()
+	local ammo = ns.UsesAmmo and ns.UsesAmmo()
+	local reagents = ns.ClassReagents and ns.ClassReagents() ~= nil
+	if ammo and reagents then
+		return L.TAB_AMMO_REAGENTS, [[Interface\Icons\INV_Ammo_Arrow_02]]
+	elseif ammo then
+		return L.TAB_AMMO, [[Interface\Icons\INV_Ammo_Arrow_02]]
+	elseif reagents then
+		return L.TAB_REAGENTS, [[Interface\Icons\INV_Misc_Dust_02]]
+	end
+end
+
+local function BuildAmmo()
+	local label = AmmoTab()
+	if not label then
+		return
+	end
+	local page = NewPage("ammo", label)
+	if ns.UsesAmmo() then
+		BuildAmmoRows(page)
+	end
+	BuildReagentRows(page)
 	local reset = GoldButton(page, L.RESET_POSITION, function()
 		ns:ResetAmmoCounter()
 	end)
@@ -430,16 +608,66 @@ local function HintTile(page, x, y, key, text)
 	t:SetText(text)
 end
 
+local function BuildVendor()
+	local page = NewPage("vendor", L.TAB_VENDOR)
+	Row(page, L.SELL_LABEL, L.SELL_DESC, Switch(page, "autoSellJunk"))
+	Row(page, L.KEEP_AUCTION_LABEL, L.KEEP_AUCTION_DESC, Switch(page, "keepAuctionJunk"))
+	Row(page, L.AUCTION_MARGIN_LABEL, L.AUCTION_MARGIN_DESC, Segmented(page, "auctionMargin",
+		{ { 0, L.AUCTION_MARGIN_ANY }, { 25, "+25%" }, { 50, "+50%" }, { 100, "+100%" }, { 200, "+200%" } }))
+	Row(page, L.REPAIR_LABEL, L.REPAIR_DESC, Switch(page, "autoRepair"))
+	local sold = false
+	for _, r in ipairs(ns.ClassReagents and ns.ClassReagents() or {}) do
+		sold = sold or r.restock ~= nil
+	end
+	if sold then
+		Row(page, L.REAGENTS_RESTOCK_LABEL, L.REAGENTS_RESTOCK_DESC, Switch(page, "reagentRestock"))
+	end
+end
+
+-- Other addons Bagsy works with: one switch per installed auction addon (Vendor.lua).
+local function BuildCompat()
+	local page = NewPage("compat", L.TAB_COMPAT)
+	local intro = Text(page, "GameFontHighlightSmall", C.muted, 13)
+	intro:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -page.y)
+	intro:SetWidth(PAGE_W)
+	intro:SetText(L.COMPAT_INTRO)
+	page.y = page.y + 40
+	local any = false
+	for _, source in ipairs(ns.PRICE_SOURCES or {}) do
+		if ns.PriceSourceInstalled(source) then
+			any = true
+			Row(page, L.PRICE_SOURCE_LABEL:format(source.label),
+				source.key == "priceBBB" and L.PRICE_SOURCE_BBB_DESC or L.PRICE_SOURCE_DESC, Switch(page, source.key))
+		end
+	end
+	if not any then
+		local note = Text(page, "GameFontHighlightSmall", C.muted, 13)
+		note:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -page.y)
+		note:SetWidth(PAGE_W)
+		note:SetText(L.PRICE_NONE)
+		page.y = page.y + 40
+	end
+end
+
 local function BuildController()
 	local page = NewPage("pad", L.TAB_CONTROLLER)
 	Row(page, L.LBRB_LABEL, L.LBRB_DESC, Switch(page, "shoulderSections"))
 	Row(page, L.LT_LABEL, L.LT_DESC, Switch(page, "triggerDock"))
 	Row(page, L.RT_LABEL, L.RT_DESC, Switch(page, "triggerTop"))
+	Row(page, L.RT_BANK_LABEL, L.RT_BANK_DESC, Switch(page, "bankTrigger"))
+	-- The game's own setting (its "Don't show again" box on the bank's clean-up window, which
+	-- has no controller support): on here means the bank sorts without asking.
+	Row(page, L.BANK_SORT_LABEL, L.BANK_SORT_DESC, Switch(page, "bankSortNoAsk", function()
+		return not GetCVarBool("bankConfirmTabCleanUp")
+	end, function(on)
+		SetCVar("bankConfirmTabCleanUp", on and "0" or "1")
+	end))
 	local y = page.y
 	HintTile(page, 0, y, "A", L.HINT_A)
 	HintTile(page, 278, y, "Y", L.HINT_Y)
 	HintTile(page, 0, y + 50, "X", L.HINT_X)
 	HintTile(page, 278, y + 50, "LB", L.HINT_LB)
+	page.y = y + 100
 end
 
 local function SlotLabel(bag)
@@ -524,6 +752,7 @@ local function BuildBags()
 		row.chip.text:SetPoint("CENTER")
 		bagRows[i] = row
 	end
+	page.y = page.y + 7 * 44 - 44 -- FinishPages adds the last row's room
 end
 
 local function RefreshBags()
@@ -564,14 +793,36 @@ end
 -- Tabs
 --------------------------------------------------------------------------------
 
-local TABS = {
+local TABS -- see Tabs()
+local ALL_TABS = {
 	{ id = "general", label = L.TAB_GENERAL, icon = [[Interface\Icons\INV_Misc_Bag_08]] },
 	{ id = "quest", label = L.TAB_QUEST, icon = [[Interface\Icons\INV_Misc_Note_01]] },
 	{ id = "dock", label = L.TAB_DOCK, icon = [[Interface\Icons\INV_Misc_Bag_10]] },
 	{ id = "ammo", label = L.TAB_AMMO, icon = [[Interface\Icons\INV_Ammo_Arrow_02]] },
+	{ id = "vendor", label = L.TAB_VENDOR, icon = [[Interface\Icons\INV_Misc_Coin_01]] },
+	{ id = "compat", label = L.TAB_COMPAT, icon = [[Interface\Icons\INV_Misc_Gear_08]] },
 	{ id = "pad", label = L.TAB_CONTROLLER, icon = [[Interface\Icons\INV_Misc_Gear_01]] },
 	{ id = "names", label = L.TAB_BAGS, icon = [[Interface\Icons\INV_Misc_Bag_07]] },
 }
+
+-- The tabs for this character: the Ammo / Reagents tab named for what it holds, or left out
+-- (AmmoTab). Settled once, the first time the settings or the quick menu need it.
+local function Tabs()
+	if not TABS then
+		TABS = {}
+		for _, tab in ipairs(ALL_TABS) do
+			if tab.id == "ammo" then
+				local label, icon = AmmoTab()
+				if label then
+					TABS[#TABS + 1] = { id = tab.id, label = label, icon = icon }
+				end
+			else
+				TABS[#TABS + 1] = tab
+			end
+		end
+	end
+	return TABS
+end
 
 -- Controller: after a page change, let SmartNavigation see the new page's buttons (and move the
 -- cursor to the tab when LB / RB changed it). Public, wrapped setters; out of combat only.
@@ -611,9 +862,9 @@ local function ShowTab(id, moveFocus)
 end
 
 local function StepTab(dir)
-	for i, tab in ipairs(TABS) do
+	for i, tab in ipairs(Tabs()) do
 		if tab.id == current then
-			local nextTab = TABS[((i - 1 + dir) % #TABS) + 1]
+			local nextTab = Tabs()[((i - 1 + dir) % #Tabs()) + 1]
 			PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB)
 			ShowTab(nextTab.id, true)
 			return
@@ -629,7 +880,7 @@ local function BuildRail()
 	Solid(rail, "BACKGROUND", C.rail):SetAllPoints()
 	local edge = Solid(rail, "BORDER", C.line)
 	edge:SetPoint("TOPRIGHT"); edge:SetPoint("BOTTOMRIGHT"); edge:SetWidth(1)
-	for i, tab in ipairs(TABS) do
+	for i, tab in ipairs(Tabs()) do
 		local b = CreateFrame("Button", nil, rail)
 		b.id = tab.id
 		b:SetSize(RAIL_W - 20, 42)
@@ -647,6 +898,14 @@ local function BuildRail()
 		b.label = Text(b, "GameFontHighlight", C.soft, 15)
 		b.label:SetPoint("LEFT", icon, "RIGHT", 10, 0)
 		b.label:SetText(tab.label)
+		-- A long name shrinks to fit inside the tab (down to 11): the tab is RAIL_W - 20 wide, and
+		-- the label starts 44 in, with 8 to spare at the right.
+		local room = (RAIL_W - 20) - 44 - 8
+		local font, size, flags = b.label:GetFont()
+		while font and size > 11 and (b.label:GetUnboundedStringWidth() or 0) > room do
+			size = size - 1
+			b.label:SetFont(font, size, flags)
+		end
 		b:SetScript("OnClick", function()
 			PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB)
 			ShowTab(tab.id)
@@ -727,8 +986,11 @@ local function CreatePanel()
 	BuildQuest()
 	BuildDock()
 	BuildAmmo()
+	BuildVendor()
+	BuildCompat()
 	BuildController()
 	BuildBags()
+	FinishPages()
 
 	-- Controller hints (shown in the controller UI only).
 	local foot = CreateFrame("Frame", nil, panel)
@@ -822,6 +1084,26 @@ function ns:ShowQuickMenu(anchor)
 		end, function()
 			ns:SetSetting("unifyStacks", not ns.db.unifyStacks)
 		end)
+		if ns.MerchantOpen and ns.MerchantOpen() then -- Vendor.lua
+			add("title", L.VENDOR_TITLE)
+			add("button", L.VENDOR_SELL, function()
+				ns:SellJunk()
+			end)
+			if CanMerchantRepair and CanMerchantRepair() then
+				add("button", L.VENDOR_REPAIR, function()
+					ns:RepairAll()
+				end)
+			end
+		end
+		if ns.BankOpen and ns.BankOpen() then -- Bank.lua
+			add("title", L.BANK_TITLE)
+			add("button", L.BANK_TAKE_QUEST, function()
+				ns:BankTakeQuestItems()
+			end)
+			add("button", L.BANK_DEPOSIT_TRADE, function()
+				ns:BankDepositCategory("trade")
+			end)
+		end
 		add("title", L.QUICK_DOCK)
 		add("check", L.DOCK_SHOW_LABEL, function()
 			return ns.db.showDock
@@ -836,7 +1118,7 @@ function ns:ShowQuickMenu(anchor)
 			end
 		end)
 		add("title", L.SETTINGS)
-		for _, t in ipairs(TABS) do
+		for _, t in ipairs(Tabs()) do
 			add("button", t.label, function()
 				-- Open after the menu has closed and handed controller focus back.
 				RunNextFrame(function()

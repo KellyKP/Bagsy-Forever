@@ -3,22 +3,43 @@
 -- For characters whose ranged weapon uses ammo (UnitUsesAmmo, as the character sheet checks):
 -- a single item-slot-style badge: the equipped ammo's icon with how much of it you carry in the
 -- corner, like a stack count (GetInventoryItemCount on the ammo
--- slot: the game's own total across your bags). Yellow below 200, red below 50; with no ammo
--- equipped, the ammo slot's own empty background (as on the character sheet) and a red 0.
+-- slot: the game's own total across your bags). Yellow below the warning amount (ns.db.ammoWarn,
+-- 200 by default), red below a quarter of it; with no ammo equipped, the ammo slot's own empty
+-- background (as on the character sheet) and a red 0.
 --
--- Shift-drag it with the mouse; each character remembers its spot. (Shift, so a stray drag
--- never moves it; the tooltip works either way.) It is Bagsy's own frame on UIParent, never registered with
+-- Low ammo: once the count drops below the warning amount, one message (mid-screen and in chat)
+-- says what's left; it comes again only after you've restocked above it. Clicking the counter,
+-- or the "Find the nearest ammo vendor" key binding, runs Find arrows / bullets (AmmoVendors.lua).
+--
+-- In Edit Mode (EditMode.lua) it can be moved and scaled, its look chosen and switched off.
+-- Shift-drag moves it too (shift, so a stray drag never moves it; the tooltip works either way). It is Bagsy's own frame on UIParent, never registered with
 -- the gamepad frame manager, so the controller cursor never stops on it.
 
 local _, ns = ...
 local L = ns.L
 
-L.AMMO_RESET = "Ammo counter moved back to its default spot."
+L.AMMO_RESET = "Counters moved back to their default spots."
 L.AMMO_NONE = "No ammo equipped"
 L.AMMO_TOTAL = "Total: %s"
+L.AMMO_LOW = "Ammo low: %s %s left."
+L.AMMO_OUT = "Out of ammo!"
+L.AMMO_FIND_HINT = "Click the ammo counter to find the nearest vendor."
+L.AMMO_CLICK = "Click: find the nearest %s vendor"
+L.AMMO_KIND_ARROWS = "arrows"
+L.AMMO_KIND_BULLETS = "bullets"
+L.AMMO_EDIT_NAME = "Bagsy: Ammo counter"
+L.AMMO_EDIT_LOOK = "Look"
+L.AMMO_EDIT_LOOK_DESC = "The reagent counters use the same look."
 
-local LOW, VERY_LOW = 200, 50
-local DEFAULT_POINT = { "BOTTOM", "BOTTOM", 0, 230 }
+-- Yellow below the warning amount, red below a quarter of it (200 and 50 by default).
+local function Low()
+	local warn = ns.db and ns.db.ammoWarn
+	return (warn and warn > 0) and warn or 200
+end
+local function VeryLow()
+	return math.max(1, math.floor(Low() / 4))
+end
+local DEFAULT = { point = "BOTTOM", x = 0, y = 230 }
 local FALLBACK_EMPTY = [[Interface\PaperDoll\UI-PaperDoll-Slot-Ammo]]
 
 local counter
@@ -39,15 +60,23 @@ local function Wanted()
 	return ns.db and ns.db.showAmmoCounter and UnitUsesAmmo and UnitUsesAmmo("player")
 end
 
-local function SavePosition()
-	local point, _, relativePoint, x, y = counter:GetPoint(1)
-	ns.cdb.ammoPos = { point, relativePoint, x, y }
+local function Applies()
+	return UnitUsesAmmo and UnitUsesAmmo("player")
 end
 
-local function ApplyPosition()
-	local p = ns.cdb and ns.cdb.ammoPos or DEFAULT_POINT
-	counter:ClearAllPoints()
-	counter:SetPoint(p[1], UIParent, p[2], p[3], p[4])
+-- Whether ammo concerns this character, for the settings: a class that can use bows, guns and
+-- crossbows (the rest have wands at most), or anyone who has an ammo weapon equipped or ammo in
+-- the ammo slot right now (Forever can differ from Classic, and it costs nothing to be sure).
+local AMMO_CLASSES = { HUNTER = true, WARRIOR = true, ROGUE = true }
+function ns.UsesAmmo()
+	local _, class = UnitClass("player")
+	if AMMO_CLASSES[class or ""] then
+		return true
+	end
+	if Applies() then
+		return true
+	end
+	return GetInventoryItemTexture("player", AmmoSlot()) ~= nil
 end
 
 -- The badge's looks (ns.db.ammoTheme):
@@ -149,17 +178,22 @@ function ns.FillAmmoBadge(badge, sample)
 	else
 		badge.Icon:SetTexture(emptyTexture or FALLBACK_EMPTY) -- the empty ammo slot's art
 	end
+	ns.SetBadgeCount(badge, count, Low(), VeryLow())
+end
+
+-- A badge's count in its look: red below veryLow, yellow below low, white otherwise. Plate and
+-- number grow with it. (The reagent counters use it too: Reagents.lua.)
+function ns.SetBadgeCount(badge, count, low, veryLow)
 	badge.count = count
 	local theme = badge.theme or "slot"
 	badge.Count:SetText(theme == "slot" and Short(count) or (BreakUpLargeNumbers and BreakUpLargeNumbers(count) or tostring(count)))
-	if count < VERY_LOW then
+	if count < veryLow then
 		badge.Count:SetTextColor(1, 0.25, 0.2)
-	elseif count < LOW then
+	elseif count < low then
 		badge.Count:SetTextColor(1, 0.82, 0.2)
 	else
 		badge.Count:SetTextColor(1, 1, 1)
 	end
-	-- Plate and number grow with the count.
 	local textW = math.ceil(badge.Count:GetUnboundedStringWidth())
 	if theme == "plate" then
 		badge:SetSize(6 + 28 + 8 + textW + 12, 40)
@@ -168,11 +202,63 @@ function ns.FillAmmoBadge(badge, sample)
 	end
 end
 
+-- "a" for arrows, "b" for bullets: the equipped ammo, or else what the ranged weapon fires.
+function ns.AmmoKind()
+	local itemID = GetInventoryItemID("player", AmmoSlot())
+	if itemID then
+		local _, _, _, _, _, classID, subclassID = C_Item.GetItemInfoInstant(itemID)
+		if classID == 6 then -- Enum.ItemClass.Projectile
+			return subclassID == 3 and "b" or "a"
+		end
+	end
+	local ok, rangedSlot = pcall(GetInventorySlotInfo, "RangedSlot")
+	local weapon = ok and GetInventoryItemID("player", rangedSlot)
+	if weapon then
+		local _, _, _, _, _, classID, subclassID = C_Item.GetItemInfoInstant(weapon)
+		if classID == 2 and subclassID == 3 then -- a gun
+			return "b"
+		end
+	end
+	return "a"
+end
+
+local function KindName(kind)
+	return kind == "b" and L.AMMO_KIND_BULLETS or L.AMMO_KIND_ARROWS
+end
+
+function ns:FindAmmo()
+	if ns.FindAmmoVendor then
+		ns:FindAmmoVendor(ns.AmmoKind()) -- AmmoVendors.lua
+	end
+end
+
+-- Low ammo: one message per drop below the warning amount.
+local warned, warnReady = false, false
+local function CheckLowAmmo()
+	local warn = ns.db and ns.db.ammoWarn or 0
+	if not (warnReady and warn > 0 and UnitUsesAmmo and UnitUsesAmmo("player")) then
+		return
+	end
+	local slot = AmmoSlot()
+	local count = GetInventoryItemTexture("player", slot) and GetInventoryItemCount("player", slot) or 0
+	if count >= warn then
+		warned = false
+		return
+	end
+	if warned then
+		return
+	end
+	warned = true
+	local text = count == 0 and L.AMMO_OUT
+		or L.AMMO_LOW:format(BreakUpLargeNumbers and BreakUpLargeNumbers(count) or count, KindName(ns.AmmoKind()))
+	ns.Alert(text, L.AMMO_FIND_HINT)
+end
+
 function ns:UpdateAmmoCounter()
 	if not counter then
 		return
 	end
-	if not Wanted() then
+	if not ns.EditShown(counter, Wanted()) then
 		counter:Hide()
 		return
 	end
@@ -191,15 +277,17 @@ local function CreateCounter()
 	counter:RegisterForDrag("LeftButton")
 	counter:Hide()
 
-	counter:SetScript("OnDragStart", function(self)
-		if IsShiftKeyDown() then
-			self:StartMoving()
+	counter:SetScript("OnDragStart", ns.EditDragStart)
+	counter:SetScript("OnMouseUp", function(self, button)
+		-- A click (not a shift-drag) finds the nearest vendor.
+		if button == "LeftButton" and not IsShiftKeyDown() and not self.dragging then
+			ns:FindAmmo()
 		end
+		self.dragging = false
 	end)
 	counter:SetScript("OnDragStop", function(self)
-		self:StopMovingOrSizing()
-		self:SetUserPlaced(false) -- Bagsy saves the spot per character
-		SavePosition()
+		self.dragging = self.bagsyMoving
+		ns.EditDragStop(self)
 	end)
 	counter:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
@@ -207,6 +295,7 @@ local function CreateCounter()
 			GameTooltip:SetInventoryItem("player", AmmoSlot())
 			local total = self.count or 0
 			GameTooltip:AddLine(L.AMMO_TOTAL:format(BreakUpLargeNumbers and BreakUpLargeNumbers(total) or total), 1, 1, 1)
+			GameTooltip:AddLine(L.AMMO_CLICK:format(KindName(ns.AmmoKind())), 0.6, 0.6, 0.6)
 		else
 			GameTooltip:SetText(L.AMMO_NONE)
 		end
@@ -215,15 +304,39 @@ local function CreateCounter()
 	counter:SetScript("OnLeave", GameTooltip_Hide)
 
 	counter:EnableMouse(true)
-	ApplyPosition()
+	ns.Editable(counter, {
+		key = "ammo",
+		name = L.AMMO_EDIT_NAME,
+		default = DEFAULT,
+		showKey = "showAmmoCounter",
+		applies = Applies,
+		refresh = function()
+			ns:UpdateAmmoCounter()
+		end,
+		settings = {
+			ns.EditSetting("Dropdown", "ammoTheme", L.AMMO_EDIT_LOOK, {
+				desc = L.AMMO_EDIT_LOOK_DESC,
+				values = {
+					{ text = L.AMMO_THEME_SLOT, value = "slot" },
+					{ text = L.AMMO_THEME_PLATE, value = "plate" },
+					{ text = L.AMMO_THEME_NUMBER, value = "number" },
+				},
+			}),
+		},
+	})
 end
 
 function ns:ResetAmmoCounter()
-	ns.cdb.ammoPos = nil
 	if counter then
-		ApplyPosition()
+		ns.EditReset(counter)
 	end
-	DEFAULT_CHAT_FRAME:AddMessage("|cffffd100Bagsy:|r " .. L.AMMO_RESET)
+	if ns.ResetReagents then
+		ns:ResetReagents() -- Reagents.lua: the same button moves the reagent bar back
+	end
+	if ns.ResetInvMap then
+		ns:ResetInvMap() -- InvMap.lua: and the inventory map
+	end
+	ns.Print(L.AMMO_RESET)
 end
 
 ns:On("Init", function()
@@ -232,8 +345,12 @@ ns:On("Init", function()
 end)
 
 ns:On("SettingsChanged", function(key)
-	if key == "showAmmoCounter" or key == "ammoTheme" then
+	if key == "showAmmoCounter" or key == "ammoTheme" or key == "ammoWarn" then
 		ns:UpdateAmmoCounter()
+	end
+	if key == "ammoWarn" then
+		warned = false
+		CheckLowAmmo()
 	end
 end)
 
@@ -242,6 +359,15 @@ events:RegisterEvent("PLAYER_ENTERING_WORLD")
 events:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
 events:RegisterEvent("BAG_UPDATE_DELAYED")
 events:RegisterUnitEvent("UNIT_INVENTORY_CHANGED", "player")
-events:SetScript("OnEvent", function()
+events:SetScript("OnEvent", function(_, event)
 	ns:UpdateAmmoCounter()
+	if event == "PLAYER_ENTERING_WORLD" and not warnReady then
+		-- Bags and the ammo slot report late on login: wait before the first check.
+		C_Timer.After(5, function()
+			warnReady = true
+			CheckLowAmmo()
+		end)
+	else
+		CheckLowAmmo()
+	end
 end)

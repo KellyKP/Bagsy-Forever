@@ -2,15 +2,20 @@
 ## Title: Bagsy
 ## Notes: Blizzard's Combined Backpack, organized: bag sections or By type, merged stacks, a slide-out bag dock, quest item tracking, and full controller support.
 ## Author: KellyKP
-## Version: 1.2.0
+## Version: 1.3.0
 ## Category: Inventory
 ## Category-enUS: Inventory
 ## X-License: MIT
 ## IconTexture: Interface\Icons\Inv_misc_bag_08
+## OptionalDeps: BootyBayBroker, Auctionator, TradeSkillMaster, Auc-Advanced
 ## SavedVariables: BagsyDB
 ## SavedVariablesPerCharacter: BagsyCharDB
 
+Libs\LibEditMode\namespaced.lua
+Libs\LibEditMode\embed.xml
 Core.lua
+Util.lua
+EditMode.lua
 ArtData.lua
 Bags.lua
 Unequip.lua
@@ -23,6 +28,13 @@ Categories.lua
 Locks.lua
 QuestBadges.lua
 Ammo.lua
+AmmoVendors.lua
+Reagents.lua
+BagsFull.lua
+InvMap.lua
+Vendor.lua
+Bank.lua
+Alts.lua
 Navigation.lua
 Menus.lua
 Panel.lua

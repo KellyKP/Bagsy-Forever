@@ -609,7 +609,7 @@ function SafeApplyDockWidth()
 		ns.debug.lastError = "dock: " .. tostring(err)
 		if not reportedDockError then
 			reportedDockError = true
-			DEFAULT_CHAT_FRAME:AddMessage("|cffffd100Bagsy:|r dock error: " .. tostring(err))
+			ns.Print("dock error: " .. tostring(err))
 		end
 	end
 	return ok
@@ -857,7 +857,7 @@ function ns:CreateDrawer()
 		SafeApplyDockWidth() -- positions the tab
 		ns.dockTab = tab -- a controller target: A on it opens/closes the dock (focus watcher)
 	else
-		DEFAULT_CHAT_FRAME:AddMessage("|cffffd100Bagsy:|r bag tab failed: " .. tostring(result))
+		ns.Print("bag tab failed: " .. tostring(result))
 		ns.debug.lastError = "tab: " .. tostring(result)
 	end
 end

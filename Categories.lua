@@ -36,7 +36,7 @@ L.CAT_OTHER = "Other"
 L.CAT_EMPTY = "Empty slots"
 L.TIP_IN = "In %s"
 L.TIP_SLOTS = "|TInterface\\Buttons\\Button-Backpack-Up:0|t Uses %d bag spaces"
-L.TIP_NOMOVE = "Unable to be moved: Cannot move unified stacks."
+L.NOMOVE_ALERT = "Unified stacks can't be moved. Turn off Unify stacks to rearrange them."
 
 -- In this order, top to bottom.
 ns.CATEGORIES = {
@@ -57,7 +57,15 @@ local CLASS_CATEGORY = { [0] = "consumable", [2] = "equipment", [4] = "equipment
 	[7] = "trade", [12] = "quest", [13] = "keys" }
 
 -- One slot's category and sort key ("empty" for an empty slot).
-local function Classify(bag, slot)
+local Classify
+
+-- An item's By type category id (Bank.lua deposits a whole category).
+function ns.SlotCategory(bag, slot)
+	local c = Classify(bag, slot)
+	return c and c.cat
+end
+
+function Classify(bag, slot)
 	local info = C_Container.GetContainerItemInfo(bag, slot)
 	if not (info and info.itemID) then
 		return { cat = "empty", key = string.format("%03d%03d", bag + 10, slot) }
@@ -480,7 +488,6 @@ local function TooltipLines(tooltip, data)
 	local group = ns.unifiedGroups[owner]
 	if group then
 		tooltip:AddLine(L.TIP_SLOTS:format(#group), 0.75, 0.75, 0.75)
-		tooltip:AddLine(L.TIP_NOMOVE, 1, 0.13, 0.13)
 	end
 end
 
@@ -508,4 +515,25 @@ local events = CreateFrame("Frame")
 events:RegisterEvent("BAG_CONTAINER_UPDATE") -- bags equipped, removed or swapped
 events:SetScript("OnEvent", function()
 	snapshot = nil
+end)
+
+-- Picking up a unified stack (A, or the mouse): a moved stack would only rejoin its group, so say
+-- so as it happens, where the game shows its own errors. The game locks a slot when its item goes
+-- on the cursor; X at the bank locks it too, but puts nothing on the cursor.
+local pickup = CreateFrame("Frame")
+pickup:RegisterEvent("ITEM_LOCK_CHANGED")
+pickup:SetScript("OnEvent", function(_, _, bag, slot)
+	if not (slot and ns.db and ns.db.unifyStacks and CursorHasItem()) then
+		return
+	end
+	local info = C_Container.GetContainerItemInfo(bag, slot)
+	if not (info and info.isLocked) then
+		return
+	end
+	for rep, group in pairs(ns.unifiedGroups) do
+		if #group > 1 and rep:GetBagID() == bag and rep:GetID() == slot then
+			UIErrorsFrame:AddMessage(L.NOMOVE_ALERT, 1, 0.13, 0.13)
+			return
+		end
+	end
 end)

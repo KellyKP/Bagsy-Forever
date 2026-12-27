@@ -201,7 +201,7 @@ local function ReportOnce(step, err)
 		return
 	end
 	reported[key] = true
-	DEFAULT_CHAT_FRAME:AddMessage(("|cffffd100Bagsy:|r layout step '%s' failed: %s"):format(step, tostring(err)))
+	ns.Print(("layout step '%s' failed: %s"):format(step, tostring(err)))
 	local handler = geterrorhandler and geterrorhandler()
 	if handler then
 		pcall(handler, "Bagsy " .. step .. ": " .. tostring(err))

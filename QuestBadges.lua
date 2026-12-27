@@ -216,7 +216,14 @@ end
 
 -- The state of a quest item (gold border, not "!") or of an ordinary item a quest objective
 -- counts; nil for anything else.
-local function ItemState(bag, slot)
+local ItemState
+
+-- The quest state of a bag or bank slot (Bank.lua takes the needed ones out of the bank).
+function ns.QuestItemState(bag, slot)
+	return (ItemState(bag, slot))
+end
+
+function ItemState(bag, slot)
 	local quest = C_Container.GetContainerItemQuestInfo(bag, slot)
 	if quest and quest.questID then
 		return nil -- starts a quest: Blizzard's "!"
@@ -340,29 +347,37 @@ local function SetState(button, state)
 	end
 end
 
-function ns:UpdateQuestBadges()
-	local F = ns.frame
-	if not (F and F:IsShown()) then
-		return
-	end
+-- Badge and progress for one button showing bag, slot (bag items here, bank items Bank.lua).
+local function Mark(button, bag, slot)
 	local on = Enabled() and ready
 	local showProgress = ready and ns.db and ns.db.showQuestProgress
-	wipe(itemState)
-	for _, button in F:EnumerateValidItems() do
-		local state, id, progress = nil, nil, nil
-		if on or showProgress then
-			state, id, progress = ItemState(button:GetBagID(), button:GetID())
+	local state, id, progress = nil, nil, nil
+	if on or showProgress then
+		state, id, progress = ItemState(bag, slot)
+	end
+	SetProgress(button, showProgress and progress or nil)
+	if not on then
+		state = nil
+	elseif state == "needed" and progress and not progress.done then
+		state = "collecting"
+	end
+	SetState(button, state)
+	if id and (state == "enough" or state == "unneeded") then
+		itemState[id] = state
+	end
+end
+ns.MarkQuestItem = Mark
+
+function ns:UpdateQuestBadges()
+	local F = ns.frame
+	if F and F:IsShown() then
+		wipe(itemState)
+		for _, button in F:EnumerateValidItems() do
+			Mark(button, button:GetBagID(), button:GetID())
 		end
-		SetProgress(button, showProgress and progress or nil)
-		if not on then
-			state = nil
-		elseif state == "needed" and progress and not progress.done then
-			state = "collecting"
-		end
-		SetState(button, state)
-		if id and (state == "enough" or state == "unneeded") then
-			itemState[id] = state
-		end
+	end
+	if ns.UpdateBankMarks then
+		ns:UpdateBankMarks() -- Bank.lua
 	end
 end
 

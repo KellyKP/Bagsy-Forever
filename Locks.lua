@@ -35,6 +35,12 @@ local function SetLocked(button, locked)
 	end
 end
 
+-- The padlock on one button showing bag, slot (bank items: Bank.lua).
+function ns.MarkLocked(button, bag, slot)
+	local info = C_Container.GetContainerItemInfo(bag, slot)
+	SetLocked(button, info ~= nil and info.isLocked == true)
+end
+
 function ns:UpdateLocks()
 	local F = ns.frame
 	if not (F and F:IsShown()) then
@@ -58,4 +64,7 @@ events:RegisterEvent("ITEM_LOCK_CHANGED")
 events:RegisterEvent("BAG_UPDATE_DELAYED")
 events:SetScript("OnEvent", function()
 	ns:UpdateLocks()
+	if ns.UpdateBankMarks then
+		ns:UpdateBankMarks() -- Bank.lua
+	end
 end)

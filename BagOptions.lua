@@ -106,6 +106,17 @@ local function EachOption(bag, add)
 	add("button", L.RENAME_BAG, function()
 		ns:ShowRenameDialog(bag)
 	end)
+	if ns.BankOpen and ns.BankOpen() and bag >= 0 and not ns.IsKeyring(bag) then -- Bank.lua
+		add("button", L.BANK_DEPOSIT_BAG, function()
+			ns:BankDepositBag(bag)
+		end)
+	end
+	local ammo = ns.AmmoBagKind and ns.AmmoBagKind(bag) -- AmmoVendors.lua
+	if ammo then
+		add("button", ammo == "a" and L.FIND_ARROWS or L.FIND_BULLETS, function()
+			ns:FindAmmoVendor(ammo)
+		end)
+	end
 	if ns.CanUnequip(bag) then
 		add("button", L.EMPTY_UNEQUIP, function()
 			ns:EmptyAndUnequip(bag)

@@ -1,4 +1,5 @@
 <Bindings>
 	<Binding name="BAGSY_SETTINGS" header="BAGSY" category="ADDONS">Bagsy_OpenSettings()</Binding>
 	<Binding name="BAGSY_DOCK" category="ADDONS">Bagsy_ToggleDock()</Binding>
+	<Binding name="BAGSY_FINDAMMO" category="ADDONS">Bagsy_FindAmmo()</Binding>
 </Bindings>

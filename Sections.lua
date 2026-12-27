@@ -9,6 +9,45 @@ local M = ns.M
 local L = ns.L
 
 local headers = {}          -- [bagID] = header frame (addon-owned)
+local catHeaders = {}       -- [category id] = header (By type)
+
+-- The column the headers' cursor spot sits over (see CreateHeader), and its x in the header.
+local headerColumn = 1
+function ns.HeaderAnchorX()
+	return 2 + (headerColumn - 1) * M.STEP
+end
+
+-- Put every header's cursor spot over this column. The cursor is on an item there, so up/down
+-- reaches the header straight above or below.
+function ns.AlignHeadersToColumn(col)
+	col = math.max(1, math.min(M.COLS, col or 1))
+	if col == headerColumn then
+		return
+	end
+	headerColumn = col
+	local x = ns.HeaderAnchorX()
+	for _, list in ipairs({ headers, catHeaders }) do
+		for _, header in pairs(list) do
+			if header.NavAnchor then
+				header.NavAnchor:ClearAllPoints()
+				header.NavAnchor:SetPoint("TOPLEFT", header, "TOPLEFT", x, 0)
+			end
+		end
+	end
+end
+
+-- The grid column an item button is in, from where it is; nil if it isn't in the grid.
+function ns.ButtonColumn(button)
+	local left, gridLeft = button and button:GetLeft(), ns.content and ns.content:GetLeft()
+	if not (left and gridLeft) then
+		return nil
+	end
+	local col = math.floor((left - gridLeft) / M.STEP + 0.5) + 1
+	if col < 1 or col > M.COLS then
+		return nil
+	end
+	return col
+end
 ns.sectionOrder = {}        -- bag IDs that have slots, in physical order
 ns.firstItemByBag = {}      -- [bagID] = first visible vanilla item button
 ns.buttonBag = setmetatable({}, { __mode = "k" }) -- addon button -> bagID (for LB/RB)
@@ -209,15 +248,14 @@ local function CreateHeader(bag)
 	header:SetSize(M.GRID_W, M.HEADER_H)
 	header.bag = bag
 
-	-- Controller: the bag uses Blizzard's grid navigation, which sorts buttons into columns by
-	-- their exact centre. A full-width header would sit between columns 5 and 6, out of reach of
-	-- up/down. So the header reports its position (a custom cursor anchor, one of SmartNavigation's
-	-- own settings) as a slot-sized spot over the first column: it joins column 1, right above its
-	-- bag's first row, and the cursor sits on the header's bag icon. Headers are anchored 2 px left
-	-- of the grid (see LayoutSections), hence x = 2 here, which lines it up with the items.
+	-- Controller: SmartNavigation (in directional mode, Navigation.lua) treats each button as one
+	-- point. A full-width header reports a slot-sized spot over the column the cursor is in (a
+	-- custom cursor anchor, one of SmartNavigation's own settings; ns.AlignHeadersToColumn moves
+	-- it), so up/down from any column lands on the header right above or below, and the cursor
+	-- sits on it there. Headers are anchored 2 px left of the grid (see LayoutSections).
 	header.NavAnchor = header:CreateTexture(nil, "BACKGROUND")
 	header.NavAnchor:SetSize(M.SLOT, M.HEADER_H)
-	header.NavAnchor:SetPoint("TOPLEFT", header, "TOPLEFT", 2, 0)
+	header.NavAnchor:SetPoint("TOPLEFT", header, "TOPLEFT", ns.HeaderAnchorX(), 0)
 	ns:WhenUnrestricted(header, function()
 		if SmartNavigation_SetCustomCursorAnchorPointForFrame and CreateAnchor then
 			SmartNavigation_SetCustomCursorAnchorPointForFrame(header, CreateAnchor("CENTER", header.NavAnchor, "CENTER", 0, 0))
@@ -399,7 +437,6 @@ end
 -- folds the category away. No bag menu: a category isn't a bag.
 --------------------------------------------------------------------------------
 
-local catHeaders = {}       -- [category id] = header
 local catOf = setmetatable({}, { __mode = "k" })
 
 function ns.HeaderCategory(button)
@@ -411,7 +448,7 @@ local function CreateCategoryHeader(cat)
 	header:SetSize(M.GRID_W, M.HEADER_H)
 	header.NavAnchor = header:CreateTexture(nil, "BACKGROUND")
 	header.NavAnchor:SetSize(M.SLOT, M.HEADER_H)
-	header.NavAnchor:SetPoint("TOPLEFT", header, "TOPLEFT", 2, 0)
+	header.NavAnchor:SetPoint("TOPLEFT", header, "TOPLEFT", ns.HeaderAnchorX(), 0) -- as bag headers
 	ns:WhenUnrestricted(header, function()
 		if SmartNavigation_SetCustomCursorAnchorPointForFrame and CreateAnchor then
 			SmartNavigation_SetCustomCursorAnchorPointForFrame(header, CreateAnchor("CENTER", header.NavAnchor, "CENTER", 0, 0))

@@ -26,10 +26,34 @@ ns.DEFAULTS = {
 	shoulderSections = true,
 	triggerDock = true,            -- LT: open or close the bag dock
 	triggerTop = true,             -- RT: jump to the settings cog and back
+	bankTrigger = true,            -- RT at the bank: send items to the other side (Bank.lua)
 	markUnneededQuestItems = true, -- quest item badges: gold "collecting", green "enough", red "no longer needed"
 	showQuestProgress = true,      -- "8/15" in a quest item's stack corner
 	showAmmoCounter = true,        -- on-screen ammo counter (characters that use ammo)
 	ammoTheme = "slot",            -- the ammo counter's look: "slot" | "plate" | "number"
+	ammoWarn = 200,                -- warn once below this much ammo (0 = never)
+	showReagents = true,           -- the class reagent bar, soul shards included (Reagents.lua)
+	reagentWarn = true,            -- warn when a reagent runs low
+	reagentRestock = false,        -- buy reagents up to a set amount at vendors
+	autoSellJunk = false,          -- sell grey items when a vendor opens (Vendor.lua)
+	autoRepair = false,            -- repair everything when a vendor opens (Vendor.lua)
+	keepAuctionJunk = true,        -- don't sell greys an auction addon prices higher (Vendor.lua)
+	auctionMargin = 50,            -- ...by at least this much more, in percent (0 = any amount)
+	showInvMap = false,            -- on-screen inventory map (InvMap.lua)
+	invMapIcons = true,            -- its bag icons, "spaces free" and gold (Edit Mode settings)
+	invMapFree = true,
+	invMapGold = true,
+	invMapDot = 7,                 -- its dot size and text size (Edit Mode); big by default, as
+	invMapText = 14,               -- it's easier to shrink than to grow
+	invMapScale = 1,               -- Edit Mode scale of each on-screen element (EditMode.lua)
+	ammoScale = 1,
+	reagentsScale = 1,
+	bagsFullWarn = 0,              -- warn when general bag space drops to this (0 = never; BagsFull.lua)
+	showAltCounts = true,          -- item tooltips list your other characters' counts (Alts.lua)
+	priceBBB = true,               -- ask BootyBayBroker, Auctionator, TSM, Auctioneer (when installed)
+	priceAuctionator = true,
+	priceTSM = true,
+	priceAuctioneer = true,
 	showDock = true,               -- false: no bag dock or tab (the dock key binding still brings it out for a while)
 }
 
@@ -227,7 +251,7 @@ events:SetScript("OnEvent", function(_, event, arg1, ...)
 			ns.debug.lastBlocked = event .. ": " .. what
 			ns.debug.lastBlockedStack = stack
 			if ns.adb and ns.adb.debug then
-				DEFAULT_CHAT_FRAME:AddMessage(("|cffffd100Bagsy:|r the game blocked |cffff6b6b%s|r (%s). Please report this line and /bagsy debug."):format(what,
+				ns.Print(("the game blocked |cffff6b6b%s|r (%s). Please report this line and /bagsy debug."):format(what,
 					event == "ADDON_ACTION_FORBIDDEN" and "forbidden" or "blocked"))
 			end
 		end
@@ -238,13 +262,41 @@ events:SetScript("OnEvent", function(_, event, arg1, ...)
 	end
 end)
 
+-- Money as the game shows it: each coin's amount with its icon, empty coins left out
+-- ("1g 25s 40c" with icons). WoW: Forever's client has no GetCoinTextureString.
+local COIN_ICONS = {
+	gold = "|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:0|t",
+	silver = "|TInterface\\MoneyFrame\\UI-SilverIcon:0:0:2:0|t",
+	copper = "|TInterface\\MoneyFrame\\UI-CopperIcon:0:0:2:0|t",
+}
+function ns.MoneyString(copper)
+	copper = math.max(0, math.floor(copper or 0))
+	local gold, silver, rest = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
+	local parts = {}
+	if gold > 0 then
+		parts[#parts + 1] = (BreakUpLargeNumbers and BreakUpLargeNumbers(gold) or gold) .. COIN_ICONS.gold
+	end
+	if silver > 0 then
+		parts[#parts + 1] = silver .. COIN_ICONS.silver
+	end
+	if rest > 0 or #parts == 0 then
+		parts[#parts + 1] = rest .. COIN_ICONS.copper
+	end
+	return table.concat(parts, " ")
+end
+
 -- Key bindings (Bindings.xml): Options > Keybindings > AddOns > Bagsy.
 BINDING_HEADER_BAGSY = "Bagsy"
 BINDING_NAME_BAGSY_SETTINGS = "Open Bagsy settings & bag names"
 BINDING_NAME_BAGSY_DOCK = "Show / hide the bag dock"
+BINDING_NAME_BAGSY_FINDAMMO = "Find the nearest ammo vendor"
 function Bagsy_OpenSettings()
 	ns:OpenPanel()
 end
+function Bagsy_FindAmmo()
+	ns:FindAmmo() -- Ammo.lua
+end
+
 function Bagsy_ToggleDock()
 	if ns.frame and ns.frame:IsShown() then
 		ns:ToggleDrawer()
@@ -304,7 +356,7 @@ SlashCmdList.BAGSY = function(msg)
 		print("   /bagsy debug  - diagnostics; /bagsy debug on|off  - report blocked actions in chat")
 		print("   /bagsy locks  - list locked items (when Clean Up says \"Item is locked.\")")
 		print("   /bagsy welcome  - show the welcome screen again")
-		print("   /bagsy ammo reset  - move the ammo counter back to its default spot")
+		print("   /bagsy ammo reset  - move the counters and the inventory map back to their default spots")
 		print("   /bagsy mouse  - list what's under the mouse")
 		return
 	end
@@ -318,7 +370,7 @@ SlashCmdList.BAGSY = function(msg)
 	end
 	if msg == "debug on" or msg == "debug off" then
 		ns.adb.debug = (msg == "debug on")
-		print("|cffffd100Bagsy:|r debug mode " .. (ns.adb.debug and "on" or "off"))
+		ns.Print("debug mode " .. (ns.adb.debug and "on" or "off"))
 		return
 	end
 	if msg == "debug" then
