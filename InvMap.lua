@@ -17,6 +17,13 @@
 -- In Edit Mode (EditMode.lua) it can be moved and scaled, and its bag icons, "spaces free" and
 -- gold each switched off. Shift-drag moves it too. The Ammo & Reagents tab's "Reset position"
 -- moves it back with the counters. Hover for each bag's space.
+--
+-- Clicking the map opens or closes your bags. The click goes through a secure button of Bagsy's
+-- (SecureActionButtonTemplate, type "click") that presses the game's own backpack button, so the
+-- bag window is opened by Blizzard's code, untainted, as if you'd clicked the backpack, and it
+-- works in combat. That button is laid over the map but not anchored to it (anchoring would make
+-- the map protected), and only moved or shown out of combat; in Edit Mode it steps aside so the
+-- map can be selected.
 
 local _, ns = ...
 local L = ns.L
@@ -24,7 +31,7 @@ local L = ns.L
 L.INVMAP_FREE = "%d |4space:spaces; free"
 L.INVMAP_TITLE = "Bag space"
 L.INVMAP_BAG = "%d / %d"
-L.INVMAP_HINT = "Shift-drag to move, or use Edit Mode."
+L.INVMAP_HINT = "Click to open your bags. Shift-drag to move, or use Edit Mode."
 L.INVMAP_EDIT_NAME = "Bagsy: Inventory map"
 L.INVMAP_EDIT_ICONS = "Bag icons"
 L.INVMAP_EDIT_FREE = "Spaces free"
@@ -50,7 +57,8 @@ local EMPTY = { 0.62, 0.58, 0.52, 0.55 }
 local EMPTY_SPECIAL = { 0.35, 0.75, 0.8, 0.6 }
 local BACKPACK_ICON = [[Interface\Icons\Inv_misc_bag_08]]
 
-local plate, freeText, goldText, goldHover
+local plate, freeText, goldText, goldHover, click
+local clickPending = false
 local cells, icons = {}, {}
 
 local function Wanted()
@@ -212,16 +220,43 @@ local function Layout()
 	plate:SetSize(width, tallest + foot + PAD)
 end
 
+-- Lay the click button over the map, sized and scaled to match. Out of combat only: it's protected.
+local function SyncClick()
+	if not click then
+		return
+	end
+	if InCombatLockdown() then
+		clickPending = true
+		return
+	end
+	clickPending = false
+	local left, bottom, width, height
+	if plate:IsShown() and not ns.IsEditing() then
+		left, bottom, width, height = plate:GetRect()
+	end
+	if not left then
+		click:Hide()
+		return
+	end
+	local s = plate:GetEffectiveScale() / UIParent:GetEffectiveScale()
+	click:ClearAllPoints()
+	click:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", left * s, bottom * s)
+	click:SetSize(width * s, height * s)
+	click:Show()
+end
+
 local function Update()
 	if not plate then
 		return
 	end
 	if not ns.EditShown(plate, Wanted()) then
 		plate:Hide()
+		SyncClick()
 		return
 	end
 	Layout()
 	plate:Show()
+	SyncClick()
 end
 ns.UpdateInvMap = Update
 
@@ -243,7 +278,62 @@ end
 function ns:ResetInvMap()
 	if plate then
 		ns.EditReset(plate)
+		SyncClick()
 	end
+end
+
+-- The tooltip under the mouse on the click button: the gold's over the gold, else the map's.
+local function ClickTooltip(self)
+	local overGold = goldHover:IsShown() and goldHover:IsMouseOver()
+	if self.tip == overGold then
+		return
+	end
+	self.tip = overGold
+	if overGold then
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		ns.AddGoldTooltip(GameTooltip)
+		GameTooltip:Show()
+	else
+		ShowTooltip(self)
+	end
+end
+
+local function CreateClick()
+	local backpack = MainMenuBarBackpackButton
+	if click or not backpack then
+		return
+	end
+	if InCombatLockdown() then -- a /reload in combat: set it up once combat ends
+		clickPending = true
+		return
+	end
+	click = CreateFrame("Button", "BagsyInvMapClick", UIParent, "SecureActionButtonTemplate")
+	click:SetFrameStrata(plate:GetFrameStrata())
+	click:SetFrameLevel(plate:GetFrameLevel() + 10)
+	click:RegisterForClicks("LeftButtonUp")
+	click:SetAttribute("useOnKeyDown", false) -- act on the release, whatever ActionButtonUseKeyDown says
+	click:SetAttribute("type1", "click")
+	click:SetAttribute("clickbutton1", backpack)
+	click:SetAttribute("shift-type1", "") -- shift is for moving the map
+	click:RegisterForDrag("LeftButton")
+	click:SetScript("OnDragStart", function()
+		ns.EditDragStart(plate)
+	end)
+	click:SetScript("OnDragStop", function()
+		ns.EditDragStop(plate)
+		SyncClick()
+	end)
+	click:SetScript("OnEnter", function(self)
+		self.tip = nil
+		ClickTooltip(self)
+		self:SetScript("OnUpdate", ClickTooltip)
+	end)
+	click:SetScript("OnLeave", function(self)
+		self:SetScript("OnUpdate", nil)
+		self.tip = nil
+		GameTooltip_Hide()
+	end)
+	click:Hide()
 end
 
 local function Create()
@@ -309,11 +399,19 @@ local function Create()
 			}),
 		},
 	})
+	CreateClick()
 end
 
 ns:On("Init", function()
 	Create()
 	Update()
+end)
+
+ns:On("CombatEnd", function()
+	if clickPending and plate then
+		CreateClick()
+		SyncClick()
+	end
 end)
 
 ns:On("SettingsChanged", function(key)

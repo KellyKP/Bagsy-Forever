@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.1
+
+### New
+
+- **Click the inventory map to open your bags** (click again to close them). It presses the
+  game's own backpack button, so it works in combat too. Shift-drag still moves the map.
+
 ## 1.3.0
 
 ### New

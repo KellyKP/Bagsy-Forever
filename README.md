@@ -93,7 +93,8 @@ For client 1.60.1 (Interface 16001).
 
 - **Inventory map** (off by default): little bubbles for every bag space, a block per bag in the
   style of FFXIV's inventory grid, each in its item's quality colour, with how many spaces are
-  free and your gold. Hover the gold for the gold on all your characters.
+  free and your gold. Click it to open your bags; hover the gold for the gold on all your
+  characters.
 - **Bags nearly full warning** (off by default): one message when your free space drops to 2, 5
   or 10, and one when your bags are full.
 - **Edit Mode:** the inventory map, ammo counter and reagent bar show up in the game's Edit Mode.
